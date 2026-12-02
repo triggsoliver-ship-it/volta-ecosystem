@@ -9,6 +9,9 @@ PREVIEW = False
 SUPABASE_URL = "https://fjbgdzwmsyawegpqfntb.supabase.co"
 SUPABASE_PUBLISHABLE = "sb_publishable_CMG-DTPV9FknngASrsua4g_jSL43veV"
 
+# Every enquiry form posts to this endpoint on the Volta Sports site, which saves it to the Neon database.
+ENQUIRY_URL = "https://voltasports.co.uk/api/enquiry"
+
 SHOWCASE_URL = "https://www.showcasetrials.football"
 SHOWCASE_APPLY = "https://www.showcasetrials.football/apply"
 
@@ -440,7 +443,7 @@ delete d.website;
 Object.keys(d).forEach(function(k){{if(d[k]==='')d[k]=null;}});
 d.source_url=location.href.slice(0,400);
 var b=f.querySelector('button');b.disabled=true;b.textContent='Sending…';
-fetch('{SUPABASE_URL}/rest/v1/enquiries',{{method:'POST',headers:{{'apikey':'{SUPABASE_PUBLISHABLE}','Content-Type':'application/json','Prefer':'return=minimal'}},body:JSON.stringify(d)}})
+fetch('{ENQUIRY_URL}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(d)}})
 .then(function(r){{if(!r.ok)throw new Error(r.status);f.style.display='none';document.getElementById('err').style.display='none';document.getElementById('ok').style.display='block';}})
 .catch(function(){{b.disabled=false;b.textContent='Try again';document.getElementById('err').style.display='block';}});
 }});
@@ -537,6 +540,6 @@ PACKAGE_JSON = """{
   "name": "volta-site",
   "private": true,
   "type": "module",
-  "dependencies": { "@vercel/functions": "^3.10.0" }
+  "dependencies": { "@vercel/functions": "^3.10.0", "@neondatabase/serverless": "^1.0.0" }
 }
 """

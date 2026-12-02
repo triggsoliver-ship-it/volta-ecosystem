@@ -126,7 +126,7 @@ def hub_public():
     h += contact_section(k, "Get in touch.", "For clubs, academies, partners and general enquiries. For assessments, use the Team Volta form or apply directly at showcasetrials.football.",
                          ["General enquiry", "Club or academy", "Partnership or sponsorship", "Media", "Other"])
     h += footer(k, links, "Volta Sports brings together player development, athlete management and football advisory under one set of values.")
-    write(k, h, protect=["/partners", "/partners/:path*", "/api/:path*"])
+    write(k, h, protect=["/partners", "/partners/:path*", "/api/inbox", "/api/partner"])
 
 
 # =================================================================== PARTNER HUB (private)
@@ -278,42 +278,113 @@ load();
     write(k, h, path="partners/inbox/index.html")
 
 
-API_INBOX = r"""// Private inbox API for the Volta partner hub. Protected by middleware.js (partner password).
-// The database key never reaches the browser: it is the PARTNER_PASSWORD environment variable, checked by fingerprint in the database.
-const URL_ = process.env.SUPABASE_URL;
-const PUB = process.env.SUPABASE_PUBLISHABLE_KEY;
-const KEY = process.env.PARTNER_PASSWORD; // same secret as the partner password gate
+API_DB = r"""// Shared database helper. Enquiries live in the Neon Postgres database "volta-enquiries-db"
+// (connected to this Vercel project; the connection string is the DATABASE_URL environment variable).
+import { neon } from '@neondatabase/serverless';
 
-async function rpc(fn, body) {
-  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: { apikey: PUB, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`database ${r.status}`);
-  return text ? JSON.parse(text) : null;
+export const sql = neon(process.env.DATABASE_URL);
+
+export const DIVISIONS = {
+  group: 'Volta Sports', team: 'Team Volta', management: 'Volta Management',
+  consultancy: 'Volta Consultancy', intelligence: 'Volta Intelligence', africa: 'Volta Africa',
+};
+export const REPLY_FROM = 'athletemanagement@voltasports.com';
+
+let ready;
+export function ensure() {
+  if (!ready) {
+    ready = sql`create table if not exists enquiries (
+      id uuid primary key default gen_random_uuid(),
+      created_at timestamptz not null default now(),
+      division text not null,
+      name text not null,
+      email text not null,
+      phone text, organisation text, age_group text, location text,
+      enquiry_type text, message text not null, source_url text,
+      status text not null default 'new', owner text, notes text
+    )`.catch((e) => { ready = undefined; throw e; });
+  }
+  return ready;
 }
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+export const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
+  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra },
 });
+"""
+
+
+API_ENQUIRY = r"""// Public endpoint: every Volta site posts its enquiry form here. It can only add an enquiry, never read one.
+import { sql, ensure, json, DIVISIONS } from './_db.js';
+
+const ALLOWED = [
+  'https://voltasports.co.uk', 'https://www.voltasports.co.uk', 'https://voltasports.com', 'https://www.voltasports.com',
+  'https://voltamanagement.co.uk', 'https://www.voltamanagement.co.uk', 'https://voltaconsultancy.co.uk', 'https://www.voltaconsultancy.co.uk',
+  'https://voltaintelligence.co.uk', 'https://www.voltaintelligence.co.uk', 'https://teamvolta.uk',
+  'https://volta-group.vercel.app', 'https://team-volta.vercel.app', 'https://volta-management.vercel.app',
+  'https://volta-consultancy.vercel.app', 'https://volta-intelligence.vercel.app', 'https://volta-africa.vercel.app',
+];
+
+function cors(request) {
+  const origin = request.headers.get('origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ALLOWED.includes(origin) ? origin : ALLOWED[0],
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+
+const clip = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+
+export function OPTIONS(request) {
+  return new Response(null, { status: 204, headers: cors(request) });
+}
+
+export async function POST(request) {
+  const h = cors(request);
+  let b;
+  try { b = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, h); }
+  const division = clip(b && b.division, 20);
+  const name = clip(b && b.name, 120);
+  const email = clip(b && b.email, 200);
+  const message = clip(b && b.message, 4000);
+  if (!DIVISIONS[division] || !name || !message || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return json({ error: 'Please check the form and try again.' }, 400, h);
+  }
+  try {
+    await ensure();
+    await sql`insert into enquiries (division, name, email, phone, organisation, age_group, location, enquiry_type, message, source_url)
+      values (${division}, ${name}, ${email}, ${clip(b.phone, 40)}, ${clip(b.organisation, 160)}, ${clip(b.age_group, 40)},
+              ${clip(b.location, 80)}, ${clip(b.enquiry_type, 80)}, ${message}, ${clip(b.source_url, 400)})`;
+    return json({ ok: true }, 201, h);
+  } catch (e) {
+    return json({ error: 'Not saved' }, 502, h);
+  }
+}
+"""
+
+
+API_INBOX = r"""// Private inbox API for the Volta partner hub. Protected by middleware.js (partner password).
+import { sql, ensure, json, DIVISIONS, REPLY_FROM } from './_db.js';
 
 export async function GET() {
-  try { return json(await rpc('partner_inbox_v2', { p_key: KEY })); }
-  catch (e) { return json({ error: 'Inbox unavailable' }, 502); }
+  try {
+    await ensure();
+    const rows = await sql`select * from enquiries order by created_at desc limit 500`;
+    return json(rows.map((r) => ({ ...r, division_name: DIVISIONS[r.division] || r.division, reply_from: REPLY_FROM,
+      owner: r.owner || '', notes: r.notes || '' })));
+  } catch (e) { return json({ error: 'Inbox unavailable' }, 502); }
 }
 
 export async function POST(request) {
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   const statuses = ['new', 'contacted', 'qualified', 'won', 'closed'];
-  if (!b || typeof b.id !== 'string' || !statuses.includes(b.status)) return json({ error: 'Bad request' }, 400);
+  if (!b || typeof b.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(b.id) || !statuses.includes(b.status)) return json({ error: 'Bad request' }, 400);
   try {
-    await rpc('partner_update', {
-      p_key: KEY, p_id: b.id, p_status: b.status,
-      p_owner: (b.owner || '').slice(0, 60) || null, p_notes: (b.notes || '').slice(0, 1000) || null,
-    });
+    await ensure();
+    await sql`update enquiries set status = ${b.status}, owner = ${(b.owner || '').slice(0, 60) || null},
+      notes = ${(b.notes || '').slice(0, 1000) || null} where id = ${b.id}`;
     return json({ ok: true });
   } catch (e) { return json({ error: 'Update failed' }, 502); }
 }
@@ -677,6 +748,8 @@ if __name__ == "__main__":
     hub_public(); hub_partners(); inbox_page()
     write("volta-group", "", path="api/.keep")
     open(os.path.join(OUT, "volta-group", "api", "inbox.js"), "w").write(API_INBOX)
+    open(os.path.join(OUT, "volta-group", "api", "enquiry.js"), "w").write(API_ENQUIRY)
+    open(os.path.join(OUT, "volta-group", "api", "_db.js"), "w").write(API_DB)
     open(os.path.join(OUT, "volta-group", "api", "partner.js"), "w").write(API_PARTNER)
     os.remove(os.path.join(OUT, "volta-group", "api", ".keep"))
     team(); management(); consultancy(); intelligence(); africa()

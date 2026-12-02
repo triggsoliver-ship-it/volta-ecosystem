@@ -2,5 +2,5 @@
   "name": "volta-site",
   "private": true,
   "type": "module",
-  "dependencies": { "@vercel/functions": "^3.10.0" }
+  "dependencies": { "@vercel/functions": "^3.10.0", "@neondatabase/serverless": "^1.0.0" }
 }

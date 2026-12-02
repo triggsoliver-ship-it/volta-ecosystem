@@ -1,6 +1,6 @@
 import { next } from '@vercel/functions';
 
-export const config = { matcher: ["/partners", "/partners/:path*", "/api/:path*"] };
+export const config = { matcher: ["/partners", "/partners/:path*", "/api/inbox", "/api/partner"] };
 
 function unauthorised() {
   return new Response('Volta partner area. Please sign in with the partner password.', {
