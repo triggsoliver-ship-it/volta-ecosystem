@@ -30,6 +30,8 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
         open(os.path.join(d, "robots.txt"), "w").write(robots(site_key))
         open(os.path.join(d, "vercel.json"), "w").write(VERCEL_JSON)
         shutil.copytree(os.path.join(os.path.dirname(__file__), "fonts"), os.path.join(d, "fonts"), dirs_exist_ok=True)
+        # Google Search Console ownership file (same file for every site on Oli's Google account). Do not remove.
+        open(os.path.join(d, "googlea33b0815e7fc268d.html"), "w").write("google-site-verification: googlea33b0815e7fc268d.html")
     if protect is not None:
         open(os.path.join(d, "middleware.js"), "w").write(middleware_js(protect))
         open(os.path.join(d, "package.json"), "w").write(PACKAGE_JSON)
