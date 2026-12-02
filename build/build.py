@@ -1,4 +1,4 @@
-import os, sys, json, shutil
+import os, sys, json, shutil, re
 sys.path.insert(0, os.path.dirname(__file__))
 from shared import *
 from data import FIXTURES, TRACK, TEAM_JOURNEYS, MANAGEMENT_JOURNEYS, MEDIA_MIX
@@ -18,11 +18,15 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
     d = os.path.join(OUT, site_key)
     p = os.path.join(d, path)
     os.makedirs(os.path.dirname(p), exist_ok=True)
+    html = re.sub(r'<p class="kicker">.*?</p>', '', html)
+    html = re.sub(r'<span class="draft">.*?</span>', '', html)
+    html = html.replace(" ↗", "").replace("↗", "")
     open(p, "w").write(html)
     if path == "index.html":
         open(os.path.join(d, "sitemap.xml"), "w").write(sitemap(site_key))
         open(os.path.join(d, "robots.txt"), "w").write(robots(site_key))
         open(os.path.join(d, "vercel.json"), "w").write(VERCEL_JSON)
+        shutil.copytree(os.path.join(os.path.dirname(__file__), "fonts"), os.path.join(d, "fonts"), dirs_exist_ok=True)
     if protect is not None:
         open(os.path.join(d, "middleware.js"), "w").write(middleware_js(protect))
         open(os.path.join(d, "package.json"), "w").write(PACKAGE_JSON)
@@ -33,8 +37,7 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
 
 
 def ribbon(items, sep="◆"):
-    one = "".join(f"<span>{x}</span><i>{sep}</i>" for x in items)
-    return f'<div class="ribbon" aria-hidden="true">{one * 3}</div>'
+    return ""
 
 
 def stats(track, dark=False):
@@ -57,6 +60,17 @@ def fixtures_archive():
     return rows, sum(len(v) for v in FIXTURES.values())
 
 
+def fixture_board(n_show=6):
+    flat = []
+    for year in sorted(FIXTURES, reverse=True):
+        for opp, when in reversed(FIXTURES[year]):
+            day, _, grp = when.partition(" · ")
+            flat.append((opp, f"{day} {year}" if day[:1].isdigit() else f"{day} {year}".replace(f"{year} {year}", str(year)), grp))
+    total = len(flat)
+    rows = "".join(f'<li><span>Team Volta v<b>{o}{" " + g if g else ""}</b></span><time>{d}</time></li>' for o, d, g in flat[:n_show])
+    return f'<div class="board"><h2>Latest showcase fixtures</h2><ol>{rows}</ol><a href="#archive">See all {total} fixtures since 2020</a></div>'
+
+
 def journeys(items, label):
     out = ""
     for it in items:
@@ -76,13 +90,13 @@ def hub_public():
     h += f"""<section class="hero"><div class="wrap">
 <div><p class="kicker">Volta Sports</p>
 <h1>Developed, not just discovered.</h1>
-<p class="lede" style="margin-top:26px">Player development, athlete management and football advisory, built on results and word of mouth. Three specialist teams, one set of values.</p>
+<p class="lede" style="margin-top:26px">Volta trains young footballers, represents professionals and advises people buying into clubs. Three teams, each with its own job.</p>
 <div class="cta"><a class="btn" href="#divisions">Find the right team</a><a class="btn ghost" href="{SHOWCASE_APPLY}">Apply for an assessment</a></div></div>
 {v_mark(G['accent'], 'mark', 300, 'big')}
 </div></section>
 {ribbon(["Development before exposure", "Resilience and character", "Personal responsibility", "The support system", "The right pathway", "Long-term relationships"])}
 <section class="sec" id="divisions"><div class="wrap">
-<div class="head"><p class="kicker">Divisions</p><h2>Three specialist teams. Choose the one that fits you.</h2></div>
+<div class="head"><p class="kicker">Divisions</p><h2>Three teams. Pick the one you need.</h2></div>
 <div class="grid g3">
 <div class="cell" style="border-color:{T['accent']}"><h3>Team Volta</h3><p>Assessment camps, weekly training groups, showcase fixtures against professional academies, analysis and mentoring. For grassroots, academy and released players.</p><p style="margin-top:12px"><a href="{T['url']}/">Visit Team Volta ↗</a> · <a href="{SHOWCASE_APPLY}">Apply for a camp ↗</a></p></div>
 <div class="cell" style="border-color:{M['accent']}"><h3>Volta Management</h3><p>Representation and long-term career management for professional and emerging players, with global reach and a full support team around each athlete.</p><p style="margin-top:12px"><a href="{M['url']}/">Visit Volta Management ↗</a></p></div>
@@ -96,16 +110,16 @@ def hub_public():
 {stats(TRACK)}
 </div></section>
 <section class="sec" id="values"><div class="wrap"><div class="split">
-<div><p class="kicker">Values</p><h2>What every part of Volta stands for.</h2>
-<p class="lede">Volta grew from community football and education, including the Street to School charity in Ghana. The same values guide every session, every negotiation and every partnership.</p></div>
+<div><p class="kicker">Values</p><h2>What Volta stands for.</h2>
+<p class="lede">Volta grew out of community football and education, including the Street to School charity in Ghana. That is still how we work.</p></div>
 <div class="grid" style="gap:18px">
 <div class="pitch"><h3>Development before exposure</h3><p class="mute">Make players better before presenting them.</p></div>
 <div class="pitch"><h3>The support system</h3><p class="mute">Coaches, mentors, family and specialists each have a role.</p></div>
-<div class="pitch"><h3>Long-term relationships</h3><p class="mute">Support is a continuing responsibility, not a transaction.</p></div>
+<div class="pitch"><h3>Long-term relationships</h3><p class="mute">We stay with players long after a deal is done.</p></div>
 </div></div></div></section>
 """
-    h += ecosystem_section(k, title="Every Volta site, in one place.")
-    h += contact_section(k, "Talk to Volta.", "For clubs, academies, partners and general enquiries. For assessments, use the Team Volta form or apply directly at showcasetrials.football.",
+    h += ecosystem_section(k, title="The Volta sites.")
+    h += contact_section(k, "Get in touch.", "For clubs, academies, partners and general enquiries. For assessments, use the Team Volta form or apply directly at showcasetrials.football.",
                          ["General enquiry", "Club or academy", "Partnership or sponsorship", "Media", "Other"])
     h += footer(k, links, "Volta Sports brings together player development, athlete management and football advisory under one set of values.")
     write(k, h, protect=["/partners", "/partners/:path*", "/api/:path*"])
@@ -324,18 +338,17 @@ export async function GET() {
 def team():
     k = "team-volta"
     links = [("#camps", "Assessment camps"), ("#pathway", "Pathway"), ("#record", "Track record"), ("#archive", "Showcases"), ("#parents", "Parents")]
-    h = head(k, "Team Volta | Developed Not Just Discovered — football assessments, training and showcases",
+    h = head(k, "Team Volta | Football assessment camps, training and showcase fixtures",
              "Team Volta assessment camps, weekly training and showcase fixtures against professional academies for grassroots, academy and released players. 40+ showcase fixtures, 100+ trials secured.")
     h += header(k, links)
     rows, n = fixtures_archive()
     h += f"""<section class="hero"><div class="wrap">
 <div><p class="kicker">Team Volta · Developing excellence</p>
-<h1>Developed Not Just Discovered</h1>
-<p class="lede" style="margin-top:26px">We help players improve, get assessed fairly, prepare for the next opportunity and progress through the right pathway. Grassroots, academy and released players, with coaches and families alongside them.</p>
+<h1>Developed, not just discovered.</h1>
+<p class="lede" style="margin-top:26px">Assessment camps, weekly training and showcase matches against professional academies. For grassroots, academy and released players.</p>
 <div class="cta"><a class="btn" href="{SHOWCASE_APPLY}">Apply for an assessment camp</a><a class="btn ghost" href="#pathway">See the pathway</a></div></div>
-{v_mark(T['accent'], 'player', 300, 'big')}
+{fixture_board()}
 </div></section>
-{ribbon(["Assessment", "Training", "Showcase", "Progression"], "›")}
 <section class="sec" id="camps"><div class="wrap"><div class="split">
 <div><p class="kicker">Assessment camps</p><h2>Where preparation meets opportunity.</h2>
 <p class="lede">Two-day assessment camps run by UEFA-qualified coaches. Strong performers earn selection for a showcase fixture against a professional academy.</p>
@@ -346,9 +359,9 @@ def team():
 <div class="journey"><div class="path">Reading</div><div class="who">Two-day camp · <a href="{SHOWCASE_APPLY}?showcase-location=reading">Apply ↗</a></div></div>
 <div class="notice" style="grid-column:1/-1"><b>New locations follow demand.</b><p>Tell us your town or postcode in the form below. Where interest clusters, we add camps.</p></div>
 </div></div></div></section>
-<section class="sec" id="pathway" style="padding-top:0"><div class="wrap">
-<div class="head"><p class="kicker">The pathway</p><h2>An honest route forward.</h2>
-<p class="lede">Opportunity follows preparation, growth and the right environment. Every player who comes to Volta gets structured feedback and a realistic next step, whatever the outcome.</p></div>
+<section class="sec alt" id="pathway"><div class="wrap">
+<div class="head"><p class="kicker">The pathway</p><h2>How the pathway works.</h2>
+<p class="lede">Every player gets structured feedback and a realistic next step, whether or not they are selected.</p></div>
 <div class="steps">
 <div class="step"><div><h3>Assessment</h3><p>Regional assessment camps, identification events and referral assessments. Coaches record fair, structured development feedback for every player.</p></div></div>
 <div class="step"><div><h3>Training</h3><p>Weekly training groups, individual technical sessions, strength and conditioning, osteopathy and recovery, training camps and position-specific guidance.</p></div></div>
@@ -362,7 +375,7 @@ def team():
 {stats(TRACK)}
 </div></section>
 <section class="sec brandband" id="services"><div class="wrap">
-<div class="head"><p class="kicker">What we do</p><h2>Everything around the player, not just the session.</h2></div>
+<div class="head"><p class="kicker">What we do</p><h2>What players get.</h2></div>
 <div class="grid g4">
 <div class="cell" style="border-color:#fff"><h3>Training and identification</h3><ul style="color:#fff"><li>Assessment camps and ID events</li><li>Weekly training groups</li><li>Referral assessments</li><li>Showcase selection and fixtures</li></ul></div>
 <div class="cell" style="border-color:#fff"><h3>Extra support</h3><ul style="color:#fff"><li>Strength and conditioning</li><li>Osteopathy and recovery</li><li>Individual technical sessions</li><li>Training camps</li></ul></div>
@@ -370,18 +383,18 @@ def team():
 <div class="cell" style="border-color:#fff"><h3>Mentoring</h3><ul style="color:#fff"><li>Career and development guidance</li><li>Mindset and confidence</li><li>Trial and club transitions</li><li>Player and family support</li></ul></div>
 </div></div></section>
 <section class="sec" id="stories"><div class="wrap">
-<div class="head"><span class="draft">Draft: names added once each player approves</span><p class="kicker">Player journeys</p><h2>The professionals' journeys were rarely straight lines either.</h2>
-<p class="lede">Players coached by Volta staff have gone on to scholarships and professional contracts at home and abroad. Every journey started with preparation, setbacks and the right support.</p></div>
+<div class="head"><span class="draft">Draft: names added once each player approves</span><p class="kicker">Player journeys</p><h2>Where Volta players have gone.</h2>
+<p class="lede">Players coached by Volta staff have gone on to scholarships and professional contracts at home and abroad.</p></div>
 {journeys(TEAM_JOURNEYS, "Coached by Volta staff")}
-<div style="margin-top:48px"><h3 style="margin-bottom:14px">How our media is balanced</h3>{alloc_bar()}</div>
+
 </div></section>
 <section class="sec alt" id="archive"><div class="wrap">
 <div class="head"><p class="kicker">Showcase archive</p><h2>{n} showcase fixtures against academy and club opposition since 2020.</h2>
-<p class="lede">The stage. The standard. The opportunity. Full-match recordings are available to clubs and partners on request.</p></div>
+<p class="lede">Full-match recordings are available to clubs and partners on request.</p></div>
 <div class="years">{rows}</div></div></section>
 <section class="sec" id="parents"><div class="wrap"><div class="split">
-<div><p class="kicker">For parents and guardians</p><h2>Safe, honest and worth your time.</h2>
-<p class="lede">No guaranteed contracts. No false scarcity. No promises we cannot keep. Clear information, safeguarding and informed registration at every step.</p></div>
+<div><p class="kicker">For parents and guardians</p><h2>What parents should know.</h2>
+<p class="lede">We do not promise contracts or trials. You get clear information before you register, and safeguarding comes first.</p></div>
 <div class="grid g2" style="gap:18px">
 <div class="cell"><h3>Safeguarding first</h3><p>Consent, guardian involvement and limits on how young players' information and footage are used.</p></div>
 <div class="cell"><h3>Structured feedback</h3><p>Every assessed player receives respectful feedback and realistic options.</p></div>
@@ -390,7 +403,7 @@ def team():
 </div></div></div></section>
 """
     h += ecosystem_section(k, title="Part of Volta Sports.", intro="Team Volta is the player development and training team within Volta Sports.")
-    h += contact_section(k, "Take your next step.", "Tell us about the player, their age group and where you are. We will explain the camps and what happens next.",
+    h += contact_section(k, "Ask about a camp.", "Tell us about the player, their age group and where you are. We will explain the camps and what happens next.",
                          ["Assessment camp enquiry", "Weekly training group", "Coach or specialist wanting to join", "Club or academy", "Parent or guardian question", "Other"],
                          "Send enquiry", player_fields=True)
     h += footer(k, links, "Team Volta develops grassroots, academy and released players through fair assessment, structured training and honest pathways.", disclaimer=TEAM_DISCLAIMER)
@@ -406,15 +419,15 @@ def management():
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
 <div><p class="kicker">Volta Management</p>
-<h1>Your career deserves more than representation.</h1>
-<p class="lede" style="margin-top:26px">We build the team behind your progress. Coaching, analysis, performance specialists, management and family, coordinated around one athlete and one plan.</p>
-<div class="cta"><a class="btn" href="#contact">Start a conversation</a><a class="btn ghost" href="#team">One Player, One Team</a></div></div>
+<h1>One player, one team.</h1>
+<p class="lede" style="margin-top:26px">Volta Management represents professional and emerging footballers. Each player has an agent, coaches, analysts and performance staff working to one plan.</p>
+<div class="cta"><a class="btn" href="#contact">Start a conversation</a><a class="btn ghost" href="#record">See where players have signed</a></div></div>
 {v_mark(M['accent'], 'star', 300, 'big')}
 </div></section>
 {ribbon(["One Player, One Team", "Contracts", "Global market access", "Performance development", "Long-term management"])}
 <section class="sec" id="team"><div class="wrap"><div class="split">
-<div><p class="kicker">Our philosophy</p><h2>One Player, One Team.</h2>
-<p class="lede">Signing a player is the start. What matters is everything that follows: the decisions, the preparation, the people and the plan. Every Volta Management athlete gets a dedicated support team, not just an agent.</p></div>
+<div><p class="kicker">Our philosophy</p><h2>More than an agent.</h2>
+<p class="lede">Signing a player is the start. After that come the decisions, the preparation and the people. Every Volta Management player has a support team around them.</p></div>
 <div class="steps">
 <div class="step"><div><h3>The challenge</h3><p>A real career moment: a contract decision, a loan, a move abroad, a loss of form.</p></div></div>
 <div class="step"><div><h3>The team</h3><p>Coaching, analysis, strength, recovery, mentoring and family, brought together and reviewed.</p></div></div>
@@ -422,12 +435,12 @@ def management():
 <div class="step"><div><h3>The future</h3><p>Realistic next steps and a long-term responsibility to the athlete.</p></div></div>
 </div></div></div></section>
 <section class="sec alt" id="record"><div class="wrap">
-<div class="head"><span class="draft">Draft: names, clubs and wording awaiting approval</span><p class="kicker">Track record</p><h2>Progression you can trace.</h2>
+<div class="head"><span class="draft">Draft: names, clubs and wording awaiting approval</span><p class="kicker">Track record</p><h2>Where our players have signed.</h2>
 <p class="lede">Players coached and managed by Volta staff have signed professional contracts across England, Europe and the Middle East, and represented their country at youth level.</p></div>
 {journeys(MANAGEMENT_JOURNEYS, "Coached and managed by Volta staff")}
 </div></section>
 <section class="sec dark" id="services"><div class="wrap">
-<div class="head"><p class="kicker">Services</p><h2>Agency, advisory and athlete care in one place.</h2></div>
+<div class="head"><p class="kicker">Services</p><h2>What we do.</h2></div>
 <div class="grid g3">
 <div class="cell"><h3>Agency</h3><ul><li>Player intermediary</li><li>Club intermediary and recruitment mandates</li><li>Contract negotiation</li><li>International club introductions</li></ul></div>
 <div class="cell"><h3>Player management and advisory</h3><ul><li>Long-term player support</li><li>Integrated performance services</li><li>Trial and club transitions</li><li>Player, family and club liaison</li></ul></div>
@@ -443,7 +456,7 @@ def management():
 <div class="cell"><h3>Credentials</h3><p>FIFA-licensed agent expertise and UEFA-qualified coaching, operating within FIFA and national rules.</p></div>
 </div></div></section>
 <section class="sec alt" id="how"><div class="wrap"><div class="split">
-<div><p class="kicker">How we work</p><h2>Professional, permissioned and separate.</h2>
+<div><p class="kicker">How we work</p><h2>How we work.</h2>
 <p class="lede">Volta Management is a separate representation service. Representation is only ever offered where it is appropriate, lawful and agreed in writing with the player and, for younger players, their family. Training with any Volta programme never requires or implies representation.</p></div>
 <div class="grid" style="gap:18px">
 <div class="pitch"><h3>No guaranteed outcomes</h3><p class="mute">We show the work, not a promise of a contract.</p></div>
@@ -455,7 +468,7 @@ def management():
     h += ecosystem_section(k, title="Part of Volta Sports.", intro="Volta Management is the representation and athlete-management team within Volta Sports.")
     h += contact_section(k, "Let's talk about your career.", "For players, families and clubs. Tell us where you are and what you are trying to achieve.",
                          ["Player enquiry", "Family or guardian", "Club: recruitment mandate", "Club: other", "Agent partnership", "Other"], "Start a conversation")
-    h += footer(k, links, "Volta Management is the representation and athlete-management team within Volta Sports. We build the team behind your progress.")
+    h += footer(k, links, "Volta Management is the representation and athlete-management team within Volta Sports.")
     write(k, h)
 
 
@@ -468,14 +481,14 @@ def consultancy():
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
 <div><p class="kicker">Volta Consultancy</p>
-<h1>Identify the right capital. Build the right relationships.</h1>
+<h1>Advice for buying and running football clubs.</h1>
 <p class="lede" style="margin-top:26px">Independent football-market expertise for qualified investors and ownership groups: club evaluation, acquisition, multi-club structures and what happens after the deal.</p>
 <div class="cta"><a class="btn" href="#contact">Request a private conversation</a><a class="btn ghost" href="#engine">How we find opportunities</a></div></div>
 {v_mark(C['accent'], 'circle', 300, 'big')}
 </div></section>
 {ribbon(["Club acquisitions", "Multi-club ownership", "Stakeholder management", "Academy solutions"])}
 <section class="sec" id="services"><div class="wrap">
-<div class="head"><p class="kicker">Services</p><h2>From first thesis to post-acquisition operations.</h2></div>
+<div class="head"><p class="kicker">Services</p><h2>From first look to life after the deal.</h2></div>
 <div class="grid g4">
 <div class="cell"><h3>Club acquisitions</h3><p>Target identification, club evaluation, transaction stages, ownership structures and due diligence coordination.</p></div>
 <div class="cell"><h3>Multi-club development</h3><p>Designing and operating multi-club structures with coherent sporting and commercial logic.</p></div>
@@ -483,7 +496,7 @@ def consultancy():
 <div class="cell"><h3>Academy and football business</h3><p>Academy strategy, recruitment operations and football business improvement after the deal.</p></div>
 </div></div></section>
 <section class="sec dark" id="engine"><div class="wrap">
-<div class="head"><p class="kicker">How we find opportunities</p><h2>Research-led intelligence on investors and clubs.</h2>
+<div class="head"><p class="kicker">How we find opportunities</p><h2>How we find opportunities.</h2>
 <p class="lede">Volta Consultancy is supported by a research engine that tracks public signals of football investment interest and club ownership change, then turns them into short, evidence-backed briefings our advisers act on personally.</p></div>
 <div class="grid g4">
 <div class="cell"><h3>Signals</h3><p>Published ownership changes, club sale processes, investment announcements, minority stake activity and multi-club moves.</p></div>
@@ -494,7 +507,7 @@ def consultancy():
 <p class="mute" style="margin-top:28px">We use only public or directly shared information and never infer private wealth. Investor relationships and mandates are held in a separate, access-controlled consultancy record.</p>
 </div></section>
 <section class="sec" id="process"><div class="wrap">
-<div class="head"><p class="kicker">Process</p><h2>From credible signal to signed mandate.</h2></div>
+<div class="head"><p class="kicker">Process</p><h2>The process, step by step.</h2></div>
 <div class="steps">
 <div class="step"><div><h3>Signal</h3><p>Public or directly disclosed interest in football ownership, with source and confidence.</p></div></div>
 <div class="step"><div><h3>Research</h3><p>Investor profile, investment thesis and the appropriate professional route.</p></div></div>
@@ -513,7 +526,7 @@ def consultancy():
 </div></div></section>
 """
     h += ecosystem_section(k, title="Part of Volta Sports.", intro="Volta Consultancy is the investment and acquisition advisory team within Volta Sports.")
-    h += contact_section(k, "A private, qualified conversation.", "If you are weighing a football investment, tell us the markets, structures and timing you have in mind. We reply directly and in confidence.",
+    h += contact_section(k, "Talk to us in confidence.", "If you are weighing a football investment, tell us the markets, structures and timing you have in mind. We reply directly and in confidence.",
                          ["Investor or family office", "Ownership group", "Professional adviser referral", "Club seeking investment", "Other"], "Request a conversation")
     h += footer(k, links, "Volta Consultancy provides independent football-market expertise for qualified investors and ownership groups.")
     write(k, h)
@@ -527,8 +540,8 @@ def intelligence():
              "Volta Intelligence matches player data to clubs' positional needs and the decision-makers behind them, so Volta can open the right conversations and secure recruitment mandates.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
-<div><p class="kicker">Volta Intelligence · partner preview</p>
-<h1>Know who needs what. Know who fits. Know who to contact.</h1>
+<div>
+<h1>Which club needs which player, and who to call.</h1>
 <p class="lede" style="margin-top:26px">A football intelligence and opportunity engine: player performance data, club needs and decision-makers in one place, turned into tailored introductions that win recruitment mandates.</p>
 <div class="cta"><a class="btn" href="#pilot">The January pilot</a><a class="btn ghost" href="#usecase">How a mandate works</a></div></div>
 {v_mark(I['accent'], 'node', 300, 'big')}
@@ -557,7 +570,7 @@ def intelligence():
 <div class="step"><div><h3>Complete</h3><p>Track negotiation, milestones and fee entitlement to completion.</p></div></div>
 </div></div></section>
 <section class="sec dark" id="modules"><div class="wrap">
-<div class="head"><p class="kicker">The platform</p><h2>Connected modules. One shared intelligence layer.</h2></div>
+<div class="head"><p class="kicker">The platform</p><h2>What the platform covers.</h2></div>
 <div class="grid g3">
 <div class="cell"><h3>Player intelligence</h3><p>Profile, eligibility, contract dates, performance and physical data, video and representation status.</p></div>
 <div class="cell"><h3>Club intelligence and needs</h3><p>Squad depth, expiring deals, decision-makers, playing style and confirmed versus predicted needs.</p></div>
@@ -589,7 +602,7 @@ def intelligence():
 </div></div></section>
 """
     h += ecosystem_section(k, kicker="Volta", title="Where to go next.", intro="Volta Intelligence is a partner preview within Volta Sports.")
-    h += contact_section(k, "See it before you believe it.", "For clubs, agencies, scouting organisations, data and technology partners.",
+    h += contact_section(k, "Ask for a walkthrough.", "For clubs, agencies, scouting organisations, data and technology partners.",
                          ["Club or sporting director", "Agency", "Data or technology partner", "Investor", "Other"], "Request a conversation")
     h += footer(k, links, "Volta Intelligence: the football recruitment intelligence and mandate engine behind Volta Sports.")
     write(k, h)
@@ -625,6 +638,32 @@ def africa():
     write(k, h, protect=["/:path*"])
 
 
+def og_images():
+    """Share images (1200x630) for WhatsApp, LinkedIn and search."""
+    from playwright.sync_api import sync_playwright
+    here = os.path.dirname(os.path.abspath(__file__))
+    lines = {"volta-group": "Developed, not just discovered.", "team-volta": "Assessment camps, training and showcase fixtures.",
+             "volta-management": "One player, one team.", "volta-consultancy": "Advice for buying and running football clubs.",
+             "volta-intelligence": "Which club needs which player, and who to call.", "volta-africa": "African football talent, beginning in Ghana."}
+    with sync_playwright() as p:
+        br = p.chromium.launch(); pg = br.new_page(viewport={"width": 1200, "height": 630})
+        for k in ORDER:
+            s = SITES[k]
+            html = f"""<html><head><style>@font-face{{font-family:M;src:url(file://{here}/fonts/montserrat.woff2);font-weight:100 900}}
+body{{margin:0;width:1200px;height:630px;background:#000;color:#fff;font-family:M;position:relative;overflow:hidden}}
+body::before{{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 90% 110%,{s['hot']} 0%,transparent 62%);opacity:.75}}
+.c{{position:absolute;left:80px;top:70px;right:80px;bottom:70px;display:flex;flex-direction:column;justify-content:space-between}}
+.b{{display:flex;align-items:center;gap:22px;font-weight:800;font-size:40px;text-transform:uppercase}}
+.b small{{display:block;font-size:17px;letter-spacing:.24em;color:#C9A24B;margin-top:6px}}
+h1{{font-size:78px;line-height:1;letter-spacing:-.035em;font-weight:800;margin:0;max-width:900px}}
+.u{{font-size:24px;font-weight:700;color:#C9A24B}}</style></head><body><div class="c">
+<div class="b">{v_mark(s['accent'], s['symbol'], 70)}<span>Volta<small>{s['sub']}</small></span></div>
+<h1>{lines[k]}</h1><div class="u">{s['url'].replace('https://', '')}</div></div></body></html>"""
+            tmp = os.path.join(OUT, "_og.html"); open(tmp, "w").write(html); pg.goto("file://" + os.path.abspath(tmp)); pg.wait_for_timeout(300); os.remove(tmp)
+            pg.screenshot(path=os.path.join(OUT, k, "og.png"))
+        br.close()
+
+
 if __name__ == "__main__":
     shutil.rmtree(OUT, ignore_errors=True)
     hub_public(); hub_partners(); inbox_page()
@@ -633,4 +672,5 @@ if __name__ == "__main__":
     open(os.path.join(OUT, "volta-group", "api", "partner.js"), "w").write(API_PARTNER)
     os.remove(os.path.join(OUT, "volta-group", "api", ".keep"))
     team(); management(); consultancy(); intelligence(); africa()
+    og_images()
     print("built")

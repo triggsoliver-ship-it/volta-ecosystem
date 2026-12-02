@@ -1,3 +1,4 @@
-# Partner preview: not for search indexing yet
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /partners
+Sitemap: https://voltasports.com/sitemap.xml
