@@ -66,16 +66,17 @@ p{margin:0 0 1em}
 .menu{display:none;background:none;border:1px solid #fff;color:#fff;border-radius:2px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:900px){.nav{display:none;position:absolute;left:0;right:0;top:72px;background:#000;border-bottom:1px solid #262626;flex-direction:column;align-items:flex-start;gap:18px;padding:20px var(--gutter) 26px}.nav.open{display:flex}.menu{display:block}}
 /* hero */
-.hero{position:relative;overflow:hidden;background:#000;color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 88% 108%,var(--hot) 0%,transparent 62%);opacity:.72;pointer-events:none}
-.hero::after{content:"";position:absolute;right:-180px;bottom:-300px;width:760px;height:760px;border:1px solid rgba(255,255,255,.14);border-radius:50%;pointer-events:none}
+.hero{position:relative;overflow:hidden;background:#000 var(--img,none) center/cover no-repeat;color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.72) 48%,rgba(0,0,0,.38) 100%),linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 45%);pointer-events:none}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--hot)}
 .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:clamp(28px,5vw,72px);align-items:end}
 .hero h1{max-width:15ch}
 .hero .lede{color:#D9D9D9;margin-top:28px!important}
-.hero .big{width:clamp(150px,19vw,260px);height:auto;justify-self:end}
+.hero .big{display:none}
+.band{margin:0;background:#000}.band img{width:100%;height:clamp(240px,38vw,520px);object-fit:cover}
 .hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
 @media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.hero .big{display:none}}
-.board{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);padding:22px 24px 20px}
+.board{background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);padding:22px 24px 20px}
 .board h2{font-size:15px;letter-spacing:0;font-weight:700;color:var(--gold);margin-bottom:6px}
 .board ol{list-style:none;margin:0;padding:0}
 .board li{display:flex;justify-content:space-between;gap:16px;align-items:baseline;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.16);font-size:15px;color:#CFCFCF}

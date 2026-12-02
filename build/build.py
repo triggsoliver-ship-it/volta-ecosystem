@@ -21,6 +21,9 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
     html = re.sub(r'<p class="kicker">.*?</p>', '', html)
     html = re.sub(r'<span class="draft">.*?</span>', '', html)
     html = html.replace(" ↗", "").replace("↗", "")
+    if HERO_IMG.get(site_key):
+        html = html.replace('<section class="hero">', f'<section class="hero" style="--img:url({photo(HERO_IMG[site_key], 2200)})">', 1)
+        html = html.replace('<link rel="preload" href="/fonts/montserrat.woff2"', f'<link rel="preconnect" href="https://images.unsplash.com">\n<link rel="preload" as="image" href="{photo(HERO_IMG[site_key], 2200)}">\n<link rel="preload" href="/fonts/montserrat.woff2"', 1)
     open(p, "w").write(html)
     if path == "index.html":
         open(os.path.join(d, "sitemap.xml"), "w").write(sitemap(site_key))
@@ -109,6 +112,7 @@ def hub_public():
 <p class="lede">Since 2020, Team Volta players have tested themselves against academy and club opposition across England.</p></div>
 {stats(TRACK)}
 </div></section>
+{band("photo-1543351611-58f69d7c1781", "A football on a grass pitch at dusk, with a goal in the distance")}
 <section class="sec" id="values"><div class="wrap"><div class="split">
 <div><p class="kicker">Values</p><h2>What Volta stands for.</h2>
 <p class="lede">Volta grew out of community football and education, including the Street to School charity in Ghana. That is still how we work.</p></div>
@@ -374,6 +378,7 @@ def team():
 <div class="head"><p class="kicker">Track record</p><h2>Real opportunities. Proven progression.</h2></div>
 {stats(TRACK)}
 </div></section>
+{band("photo-1711447395363-5595964fd7ab", "A floodlit training pitch at dusk")}
 <section class="sec brandband" id="services"><div class="wrap">
 <div class="head"><p class="kicker">What we do</p><h2>What players get.</h2></div>
 <div class="grid g4">
@@ -392,6 +397,7 @@ def team():
 <div class="head"><p class="kicker">Showcase archive</p><h2>{n} showcase fixtures against academy and club opposition since 2020.</h2>
 <p class="lede">Full-match recordings are available to clubs and partners on request.</p></div>
 <div class="years">{rows}</div></div></section>
+{band("photo-1543351611-58f69d7c1781", "A football on a grass pitch at dusk, with a goal in the distance")}
 <section class="sec" id="parents"><div class="wrap"><div class="split">
 <div><p class="kicker">For parents and guardians</p><h2>What parents should know.</h2>
 <p class="lede">We do not promise contracts or trials. You get clear information before you register, and safeguarding comes first.</p></div>
@@ -439,6 +445,7 @@ def management():
 <p class="lede">Players coached and managed by Volta staff have signed professional contracts across England, Europe and the Middle East, and represented their country at youth level.</p></div>
 {journeys(MANAGEMENT_JOURNEYS, "Coached and managed by Volta staff")}
 </div></section>
+{band("photo-1575830210841-25272641379b", "A football on dark turf beside the touchline")}
 <section class="sec dark" id="services"><div class="wrap">
 <div class="head"><p class="kicker">Services</p><h2>What we do.</h2></div>
 <div class="grid g3">
@@ -506,6 +513,7 @@ def consultancy():
 </div>
 <p class="mute" style="margin-top:28px">We use only public or directly shared information and never infer private wealth. Investor relationships and mandates are held in a separate, access-controlled consultancy record.</p>
 </div></section>
+{band("photo-1772707715064-63ff704dfcf8", "A white touchline on a grass pitch")}
 <section class="sec" id="process"><div class="wrap">
 <div class="head"><p class="kicker">Process</p><h2>The process, step by step.</h2></div>
 <div class="steps">

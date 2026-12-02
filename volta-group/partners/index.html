@@ -23,6 +23,8 @@
 <meta name="twitter:image" content="https://voltasports.co.uk/og.png">
 <meta name="theme-color" content="#C9A24B">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%23F6F2EA%22/%3E%3Cpath%20d%3D%22M10%2010h14l8%2030%208-30h14L40%2056H24z%22%20fill%3D%22%23C9A24B%22%20stroke%3D%22%23C9A24B%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://images.unsplash.com">
+<link rel="preload" as="image" href="https://images.unsplash.com/photo-1652190434729-0403b6047aba?auto=format&fit=crop&w=2200&q=70">
 <link rel="preload" href="/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -66,16 +68,17 @@ p{margin:0 0 1em}
 .menu{display:none;background:none;border:1px solid #fff;color:#fff;border-radius:2px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:900px){.nav{display:none;position:absolute;left:0;right:0;top:72px;background:#000;border-bottom:1px solid #262626;flex-direction:column;align-items:flex-start;gap:18px;padding:20px var(--gutter) 26px}.nav.open{display:flex}.menu{display:block}}
 /* hero */
-.hero{position:relative;overflow:hidden;background:#000;color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 88% 108%,var(--hot) 0%,transparent 62%);opacity:.72;pointer-events:none}
-.hero::after{content:"";position:absolute;right:-180px;bottom:-300px;width:760px;height:760px;border:1px solid rgba(255,255,255,.14);border-radius:50%;pointer-events:none}
+.hero{position:relative;overflow:hidden;background:#000 var(--img,none) center/cover no-repeat;color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.72) 48%,rgba(0,0,0,.38) 100%),linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 45%);pointer-events:none}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--hot)}
 .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:clamp(28px,5vw,72px);align-items:end}
 .hero h1{max-width:15ch}
 .hero .lede{color:#D9D9D9;margin-top:28px!important}
-.hero .big{width:clamp(150px,19vw,260px);height:auto;justify-self:end}
+.hero .big{display:none}
+.band{margin:0;background:#000}.band img{width:100%;height:clamp(240px,38vw,520px);object-fit:cover}
 .hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
 @media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.hero .big{display:none}}
-.board{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);padding:22px 24px 20px}
+.board{background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);padding:22px 24px 20px}
 .board h2{font-size:15px;letter-spacing:0;font-weight:700;color:var(--gold);margin-bottom:6px}
 .board ol{list-style:none;margin:0;padding:0}
 .board li{display:flex;justify-content:space-between;gap:16px;align-items:baseline;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.16);font-size:15px;color:#CFCFCF}
@@ -195,7 +198,7 @@ footer .disc{border:1px solid #2b2b2b;padding:16px 18px;margin-top:30px;color:#B
 <button class="menu" aria-expanded="false" aria-controls="nav" onclick="var n=document.getElementById('nav');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open'))">Menu</button>
 <nav class="nav" id="nav" aria-label="Main"><a href="#ecosystem">Ecosystem</a><a href="#model">How it connects</a><a href="#archive">Showcase archive</a><a href="#players">Player review</a><a href="#tools">Tools</a><a class="btn" href="/partners/inbox">Inbox</a></nav>
 </div></header>
-<section class="hero"><div class="wrap">
+<section class="hero" style="--img:url(https://images.unsplash.com/photo-1652190434729-0403b6047aba?auto=format&fit=crop&w=2200&q=70)"><div class="wrap">
 <div>
 <h1>The whole of Volta, for partners.</h1>
 <p class="lede" style="margin-top:26px">The strategy, the full ecosystem, the showcase archive with footage, the player review and the enquiries inbox. Not linked from any public site and not indexed by search engines.</p>
