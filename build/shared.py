@@ -55,12 +55,12 @@ ORDER = ["volta-group", "team-volta", "volta-management", "volta-consultancy", "
 
 # Division code used by the central enquiries inbox, and the branded reply address.
 DIVISION = {
-    "volta-group": ("group", "enquiries@voltasports.com"),
-    "team-volta": ("team", "enquiries@showcasetrials.football"),
-    "volta-management": ("management", "enquiries@voltamanagement.co.uk"),
-    "volta-consultancy": ("consultancy", "enquiries@voltaconsultancy.co.uk"),
-    "volta-intelligence": ("intelligence", "enquiries@voltaintelligence.co.uk"),
-    "volta-africa": ("africa", "enquiries@voltasports.com"),
+    "volta-group": ("group", "athletemanagement@voltasports.com"),
+    "team-volta": ("team", "athletemanagement@voltasports.com"),
+    "volta-management": ("management", "athletemanagement@voltasports.com"),
+    "volta-consultancy": ("consultancy", "athletemanagement@voltasports.com"),
+    "volta-intelligence": ("intelligence", "athletemanagement@voltasports.com"),
+    "volta-africa": ("africa", "athletemanagement@voltasports.com"),
 }
 
 # Selective cross-linking: each audience sees only the parts of Volta relevant to it.
