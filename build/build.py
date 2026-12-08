@@ -490,56 +490,97 @@ def team():
 
 
 # =================================================================== MANAGEMENT
+# Player journeys supplied by Volta for publication (8 Dec 2026). Club badges and flags to follow;
+# until then each step of the route is shown as a named chip.
+PLAYER_JOURNEYS = [
+    ("Grassroots to professional", "Luke Rae", ["Grassroots", "KR Reykjavík"],
+     "From grassroots football to a professional contract with KR Reykjavík in Iceland."),
+    ("Grassroots to professional", "Philip Darko, Theophilus Osekere and Robert Ntiamoah", ["Ghana", "UAE"],
+     "From grassroots football in Ghana to professional contracts in the United Arab Emirates."),
+    ("Grassroots to professional", "Samuel Gidi", ["Ghana", "MŠK Žilina", "FC Cincinnati"],
+     "From grassroots football in Ghana through MŠK Žilina to FC Cincinnati. Volta supported his pathway through talent identification and club introductions."),
+    ("Grassroots to professional", "Gatlin O’Donkor", ["Grassroots", "Academy", "Oxford United"],
+     "A journey from grassroots football through an academy pathway to Oxford United."),
+    ("Grassroots to academy to professional", "Tino Goremusandu", ["Southampton", "Blackburn Rovers"],
+     "From grassroots football through a Southampton scholarship to a professional contract with Blackburn Rovers."),
+    ("Academy to professional", "Caylan Vickers", ["Reading", "Brighton &amp; Hove Albion"],
+     "Performance development support at Reading helped Caylan progress towards his next opportunity, with Volta supporting his move to Brighton &amp; Hove Albion."),
+    ("Academy to professional", "Michael Olise", ["Reading", "Crystal Palace", "Bayern Munich"],
+     "Worked with Volta staff on performance development during his time at Reading, helping build the foundations for his continued progression."),
+    ("Professional progression", "Evan Eghosa Aisowieren", ["Coventry City", "FAC Wien", "SV Ried"],
+     "From Coventry City to FAC Wien, then SV Ried in Austria."),
+]
+
+
+def player_journeys():
+    out = ""
+    for stage, name, route, line in PLAYER_JOURNEYS:
+        r = '<i aria-hidden="true">→</i>'.join(f"<span>{x}</span>" for x in route)
+        out += (f'<article class="pj"><div class="stage">{stage}</div><h3>{name}</h3>'
+                f'<div class="route" aria-label="Route: {" to ".join(route)}">{r}</div><p>{line}</p></article>')
+    return f'<div class="grid g4">{out}</div>'
+
+
 def management():
     k = "volta-management"
-    links = [("#team", "One Player, One Team"), ("#record", "Track record"), ("#services", "Services"), ("#reach", "Global reach"), ("#how", "How we work")]
-    h = head(k, "Volta Management | Athlete management and football representation with global reach",
-             "Volta Management builds the team behind a player's career: contracts, global market access, performance development and long-term management. FIFA-licensed agent expertise. One Player, One Team.")
+    links = [("#team", "More than an agent"), ("#journeys", "Player journeys"), ("#services", "What we do"), ("#reach", "Global reach"), ("#how", "How we work")]
+    h = head(k, "Volta Management | Player representation, performance management and athlete care",
+             "Volta Management represents professional and emerging footballers. A dedicated agent for every player, with performance management and athlete care brought together under one coordinated plan.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
-<div><p class="kicker">Volta Management</p>
+<div>
 <h1>One player, one team.</h1>
-<p class="lede" style="margin-top:26px">Volta Management represents professional and emerging footballers. Each player has an agent, coaches, analysts and performance staff working to one plan.</p>
-<div class="cta"><a class="btn" href="#contact">Start a conversation</a><a class="btn ghost" href="#record">See where players have signed</a></div></div>
+<p class="lede" style="margin-top:26px">Player representation built around performance management and athlete care.</p>
+<p class="lede">Volta Management represents professional and emerging footballers. Each player has a dedicated agent, with the right specialists brought together around their needs. Our wider network of agents and agencies connects representation, performance development and personal support under one coordinated plan.</p>
+<div class="cta"><a class="btn" href="#contact">Start a conversation</a><a class="btn ghost" href="#journeys">Explore player journeys</a></div></div>
 {v_mark(M['accent'], 'star', 300, 'big')}
 </div></section>
-{ribbon(["One Player, One Team", "Contracts", "Global market access", "Performance development", "Long-term management"])}
 <section class="sec" id="team"><div class="wrap"><div class="split">
-<div><p class="kicker">Our philosophy</p><h2>More than an agent.</h2>
-<p class="lede">Signing a player is the start. After that come the decisions, the preparation and the people. Every Volta Management player has a support team around them.</p></div>
-<div class="steps">
-<div class="step"><div><h3>The challenge</h3><p>A real career moment: a contract decision, a loan, a move abroad, a loss of form.</p></div></div>
-<div class="step"><div><h3>The team</h3><p>Coaching, analysis, strength, recovery, mentoring and family, brought together and reviewed.</p></div></div>
-<div class="step"><div><h3>The decisions</h3><p>Career planning with realistic options, not the biggest name on the list.</p></div></div>
-<div class="step"><div><h3>The future</h3><p>Realistic next steps and a long-term responsibility to the athlete.</p></div></div>
+<div><h2>More than an agent.</h2>
+<p class="lede">We bring together coaching, analysis, mentoring and personal support around each player. Clear development priorities help players improve their performance, while consistent athlete care supports their confidence, stability and adjustment to the demands of professional football.</p>
+<p class="lede" style="font-family:var(--display);font-weight:800;color:#000">Develop the Person. Build the Player. Maximise the Performer.</p></div>
+<div class="grid g2">
+<div class="cell"><h3>The journey</h3><p>A contract decision, a loan, a move abroad or a loss of form. We support players through the moments that shape their careers, helping them prepare, adapt and move forward.</p></div>
+<div class="cell"><h3>The team</h3><p>Coaching, analysis, performance management and athlete care, coordinated around the player, with mentoring and family involvement where appropriate.</p></div>
+<div class="cell"><h3>The decisions</h3><p>Careful assessment of the club, coaching environment, playing opportunities and development pathway, helping each player choose the right move for their career.</p></div>
+<div class="cell"><h3>The future</h3><p>Realistic next steps and a long-term responsibility to the athlete.</p></div>
 </div></div></div></section>
-<section class="sec alt" id="record"><div class="wrap">
-<div class="head"><span class="draft">Draft: names, clubs and wording awaiting approval</span><p class="kicker">Track record</p><h2>Where our players have signed.</h2>
-<p class="lede">Players coached and managed by Volta staff have signed professional contracts across England, Europe and the Middle East, and represented their country at youth level.</p></div>
-{journeys(MANAGEMENT_JOURNEYS, "Coached and managed by Volta staff")}
+<section class="sec" style="padding-top:0"><div class="wrap"><div class="dev" role="img" aria-label="Volta Management: accelerated development through performance management and athlete care, with support across grassroots, academy and professional stages.">
+<h2>Accelerated development through performance management and athlete care.</h2>
+<p class="lede" style="color:#DADADA">One coordinated plan. Supporting the player and the person at every stage.</p>
+<div class="lane"><div>Grassroots</div><div>Academy</div><div>Professional</div></div>
+<div class="bar">Performance management</div>
+<div class="bar">Athlete care</div>
+<small>Pathways are illustrative. Individual outcomes vary.</small>
+</div></div></section>
+<section class="sec alt" id="journeys"><div class="wrap">
+<div class="head"><h2>Selected player journeys</h2>
+<p class="lede">A selection of player journeys supported through coaching, performance management, athlete care, talent identification, club introductions or representation by Volta and its staff.</p></div>
+{player_journeys()}
 </div></section>
 {band("photo-1575830210841-25272641379b", "A football on dark turf beside the touchline")}
 <section class="sec dark" id="services"><div class="wrap">
-<div class="head"><p class="kicker">Services</p><h2>What we do.</h2></div>
+<div class="head"><h2>What we do.</h2></div>
 <div class="grid g3">
-<div class="cell"><h3>Agency</h3><ul><li>Player intermediary</li><li>Club intermediary and recruitment mandates</li><li>Contract negotiation</li><li>International club introductions</li></ul></div>
-<div class="cell"><h3>Player management and advisory</h3><ul><li>Long-term player support</li><li>Integrated performance services</li><li>Trial and club transitions</li><li>Player, family and club liaison</li></ul></div>
-<div class="cell"><h3>Athlete care</h3><ul><li>Personal development plans</li><li>Commercial and image rights</li><li>Relocation and life administration</li><li>Education and mentoring</li></ul></div>
+<div class="cell"><h3>Agency</h3><ul><li>Player intermediary</li><li>Club intermediary and recruitment mandates</li><li>Contract negotiation</li></ul></div>
+<div class="cell"><h3>Performance management and career development</h3><ul><li>Long-term player support</li><li>Individual performance development plans</li><li>Coaching, analysis and development reviews</li><li>Career planning and club suitability analysis</li><li>Player, family and club liaison</li></ul></div>
+<div class="cell"><h3>Athlete care</h3><ul><li>Personal development plans</li><li>Education and mentoring</li><li>Player and family support</li><li>Relocation and life administration</li><li>Commercial and image rights</li></ul></div>
 </div></div></section>
 <section class="sec" id="reach"><div class="wrap">
-<div class="head"><p class="kicker">Global reach</p><h2>Relationships on five continents.</h2>
+<div class="head"><h2>Relationships on five continents.</h2>
 <p class="lede">Volta Management works with clubs, agencies and decision-makers across Europe, Africa, Asia (including the Middle East), North America and South America.</p></div>
 <div class="grid g4">
 <div class="cell"><h3>Contracts</h3><p>Prepared, well-informed negotiation: structures, options, bonuses, sell-ons and the decisions behind them.</p></div>
 <div class="cell"><h3>Market access</h3><p>Knowledge of clubs, pathways and transfer windows across five continents.</p></div>
 <div class="cell"><h3>Performance development</h3><p>Technical, analytical, physical and recovery support brought together around the player.</p></div>
-<div class="cell"><h3>Credentials</h3><p>FIFA-licensed agent expertise and UEFA-qualified coaching, operating within FIFA and national rules.</p></div>
+<div class="cell"><h3>Credentials</h3><p>A FIFA-licensed agent working alongside UEFA-qualified coaches and specialists in analysis, performance development and athlete care.</p></div>
 </div></div></section>
 <section class="sec alt" id="how"><div class="wrap"><div class="split">
-<div><p class="kicker">How we work</p><h2>How we work.</h2>
-<p class="lede">Volta Management is a separate representation service. Representation is only ever offered where it is appropriate, lawful and agreed in writing with the player and, for younger players, their family. Training with any Volta programme never requires or implies representation.</p></div>
+<div><h2>How we work.</h2>
+<p class="lede">We start by understanding the player: their ambitions, circumstances and next stage of development. Together, we agree a performance development and athlete care plan, review progress and adapt the support as their career develops.</p>
+<p class="mute">Volta Management is a separate representation service. Representation is only ever offered where it is appropriate, lawful and agreed in writing with the player and, for younger players, their family. Training with any Volta programme never requires or implies representation.</p></div>
 <div class="grid" style="gap:18px">
-<div class="pitch"><h3>No guaranteed outcomes</h3><p class="mute">We show the work, not a promise of a contract.</p></div>
+<div class="pitch"><h3>Our commitment</h3><p class="mute">Clear plans, honest advice and consistent support, demonstrated through the work we do.</p></div>
 <div class="pitch"><h3>Written agreements</h3><p class="mute">Scope, fees and conflicts set out before we act.</p></div>
 <div class="pitch"><h3>Regulation first</h3><p class="mute">Licence, mandate, conflict and minors checks before any approach.</p></div>
 <div class="pitch"><h3>Measurable support</h3><p class="mute">Before, during and after a contract or transfer.</p></div>
@@ -555,28 +596,50 @@ def management():
 # =================================================================== CONSULTANCY
 def consultancy():
     k = "volta-consultancy"
-    links = [("#services", "Services"), ("#engine", "How we find opportunities"), ("#process", "Process"), ("#who", "Who we work with")]
-    h = head(k, "Volta Consultancy | Football club acquisitions, multi-club ownership and investment advisory",
-             "Independent football-market expertise for qualified investors, family offices and ownership groups: club acquisitions, multi-club ownership, academy strategy and advisory mandates, backed by research-led investor and club intelligence.")
+    links = [("#services", "Services"), ("#how", "How we work"), ("#engine", "How we find opportunities"), ("#who", "Who we work with")]
+    h = head(k, "Volta Consultancy | Club acquisitions, multi-club structures, academies and training camps",
+             "Independent football expertise for clubs, qualified investors, ownership groups and football organisations: club evaluation and acquisitions, multi-club structures, academy development and training camps worldwide.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
-<div><p class="kicker">Volta Consultancy</p>
-<h1>Advice for buying and running football clubs.</h1>
-<p class="lede" style="margin-top:26px">Independent football-market expertise for qualified investors and ownership groups: club evaluation, acquisition, multi-club structures and what happens after the deal.</p>
-<div class="cta"><a class="btn" href="#contact">Request a private conversation</a><a class="btn ghost" href="#engine">How we find opportunities</a></div></div>
+<div>
+<h1 style="font-size:clamp(40px,5.4vw,74px);max-width:16ch">Football expertise. Global connections. Practical delivery.</h1>
+<p class="lede" style="margin-top:26px">Independent football expertise for clubs, qualified investors, ownership groups and football organisations.</p>
+<div class="cta"><a class="btn" href="#contact">Request a private conversation</a><a class="btn ghost" href="#services">Our services</a></div></div>
 {v_mark(C['accent'], 'circle', 300, 'big')}
 </div></section>
-{ribbon(["Club acquisitions", "Multi-club ownership", "Stakeholder management", "Academy solutions"])}
-<section class="sec" id="services"><div class="wrap">
-<div class="head"><p class="kicker">Services</p><h2>From first look to life after the deal.</h2></div>
-<div class="grid g4">
+<section class="sec" id="about"><div class="wrap">
+<div class="split">
+<p class="lede">From club evaluation and acquisitions to multi-club structures, academy development and training camps worldwide, we provide advice, connections and practical support.</p>
+<p class="lede">Drawing on the breadth and depth of our global relationships across the football ecosystem, we connect clients with clubs, academies and specialist partners. We bring together the people and expertise needed to support projects from initial opportunity through to delivery and ongoing development.</p>
+</div>
+<p style="margin-top:34px;font-weight:600">Our team includes a FIFA-licensed football agent, a UEFA-licensed coach and a Premier League coach developer.</p>
+<div class="creds" role="list">
+<div role="listitem"><b>FIFA-licensed football agent</b></div>
+<div role="listitem"><b>UEFA-licensed coach</b></div>
+<div role="listitem"><b>Premier League Coach Developer</b></div>
+</div>
+</div></section>
+<section class="sec alt" id="services"><div class="wrap">
+<div class="head"><h2>Expertise, relationships and delivery across football.</h2>
+<p class="lede">We bring together football knowledge, established relationships and practical coordination to support investment, club development, international partnerships and training camps worldwide.</p></div>
+<div class="grid g3">
 <div class="cell"><h3>Club acquisitions</h3><p>Target identification, club evaluation, transaction stages, ownership structures and due diligence coordination.</p></div>
 <div class="cell"><h3>Multi-club development</h3><p>Designing and operating multi-club structures with coherent sporting and commercial logic.</p></div>
 <div class="cell"><h3>Stakeholder management</h3><p>Governing bodies, leagues, local authorities, supporters and existing owners, handled with discretion.</p></div>
 <div class="cell"><h3>Academy and football business</h3><p>Academy strategy, recruitment operations and football business improvement after the deal.</p></div>
+<div class="cell"><h3>Global training camps and team logistics</h3><p>Facilitating training camps worldwide, coordinating accommodation, training facilities, transport, friendly fixtures and supporting services around each club’s requirements.</p></div>
 </div></div></section>
+<section class="sec" id="how"><div class="wrap">
+<div class="head"><h2>How we work.</h2></div>
+<div class="grid g4">
+<div class="cell"><h3>Understand</h3><p>We discuss your objectives, requirements and the outcome you want to achieve.</p></div>
+<div class="cell"><h3>Assess</h3><p>We assess suitability, feasibility, budget and timing, drawing on our research and global relationships.</p></div>
+<div class="cell"><h3>Agree</h3><p>We agree the scope, responsibilities, fees and terms before work begins.</p></div>
+<div class="cell"><h3>Deliver</h3><p>We coordinate the agreed services and specialist partners, keeping you informed throughout.</p></div>
+</div></div></section>
+{band("photo-1772707715064-63ff704dfcf8", "A white touchline on a grass pitch")}
 <section class="sec dark" id="engine"><div class="wrap">
-<div class="head"><p class="kicker">How we find opportunities</p><h2>How we find opportunities.</h2>
+<div class="head"><h2>How we find opportunities.</h2>
 <p class="lede">Volta Consultancy is supported by a research engine that tracks public signals of football investment interest and club ownership change, then turns them into short, evidence-backed briefings our advisers act on personally.</p></div>
 <div class="grid g4">
 <div class="cell"><h3>Signals</h3><p>Published ownership changes, club sale processes, investment announcements, minority stake activity and multi-club moves.</p></div>
@@ -586,106 +649,90 @@ def consultancy():
 </div>
 <p class="mute" style="margin-top:28px">We use only public or directly shared information and never infer private wealth. Investor relationships and mandates are held in a separate, access-controlled consultancy record.</p>
 </div></section>
-{band("photo-1772707715064-63ff704dfcf8", "A white touchline on a grass pitch")}
-<section class="sec" id="process"><div class="wrap">
-<div class="head"><p class="kicker">Process</p><h2>The process, step by step.</h2></div>
-<div class="steps">
-<div class="step"><div><h3>Signal</h3><p>Public or directly disclosed interest in football ownership, with source and confidence.</p></div></div>
-<div class="step"><div><h3>Research</h3><p>Investor profile, investment thesis and the appropriate professional route.</p></div></div>
-<div class="step"><div><h3>Approach</h3><p>A bespoke, adviser-reviewed introduction.</p></div></div>
-<div class="step"><div><h3>Qualify</h3><p>Objectives, funding parameters, preferred markets and timing.</p></div></div>
-<div class="step"><div><h3>Mandate</h3><p>Scope, confidentiality, conflicts, engagement terms and fees.</p></div></div>
-<div class="step"><div><h3>Source and execute</h3><p>Shortlist clubs or assets, coordinate advisers, support the transaction and what follows.</p></div></div>
-</div></div></section>
 <section class="sec alt" id="who"><div class="wrap">
-<div class="head"><p class="kicker">Who we work with</p><h2>Qualified investors and the people who advise them.</h2></div>
+<div class="head"><h2>Who we work with.</h2></div>
 <div class="grid g4">
+<div class="cell"><h3>Clubs and football organisations</h3><p>Looking at development, partnerships, academies or training camps abroad.</p></div>
 <div class="cell"><h3>Individuals and family offices</h3><p>With publicly expressed or directly confirmed football investment ambitions.</p></div>
 <div class="cell"><h3>Existing ownership groups</h3><p>Evaluating another club, an academy investment or a multi-club structure.</p></div>
-<div class="cell"><h3>Strategic investors</h3><p>Considering football-related commercial or operational opportunities.</p></div>
 <div class="cell"><h3>Professional advisers</h3><p>Lawyers, corporate finance, accountants and trusted intermediaries.</p></div>
 </div></div></section>
 """
-    h += ecosystem_section(k, title="Part of Volta Sports.", intro="Volta Consultancy is the investment and acquisition advisory team within Volta Sports.")
-    h += contact_section(k, "Talk to us in confidence.", "If you are weighing a football investment, tell us the markets, structures and timing you have in mind. We reply directly and in confidence.",
-                         ["Investor or family office", "Ownership group", "Professional adviser referral", "Club seeking investment", "Other"], "Request a conversation")
-    h += footer(k, links, "Volta Consultancy provides independent football-market expertise for qualified investors and ownership groups.")
+    h += ecosystem_section(k, title="Part of Volta Sports.", intro="Volta Consultancy is the football advisory team within Volta Sports.")
+    h += contact_section(k, "Talk to us in confidence.", "Tell us about your club, project or investment, the markets you have in mind and your timing. We reply directly and in confidence.",
+                         ["Club or football organisation", "Training camp enquiry", "Investor or family office", "Ownership group", "Professional adviser referral", "Other"], "Request a conversation")
+    h += footer(k, links, "Volta Consultancy provides independent football expertise, global connections and practical delivery for clubs, investors and football organisations.")
     write(k, h)
 
 
-# =================================================================== INTELLIGENCE (unlisted partner preview)
+# =================================================================== INTELLIGENCE
 def intelligence():
     k = "volta-intelligence"
-    links = [("#pilot", "January pilot"), ("#usecase", "How a mandate works"), ("#modules", "Platform"), ("#data", "Data"), ("#trust", "Trust")]
-    h = head(k, "Volta Intelligence | Football recruitment intelligence and mandate engine",
-             "Volta Intelligence matches player data to clubs' positional needs and the decision-makers behind them, so Volta can open the right conversations and secure recruitment mandates.")
-    h += header(k, links)
+    links = [("#services", "Services"), ("#who", "Who we help"), ("#packages", "Reports and packages"), ("#how", "How we work"), ("#contact", "Contact")]
+    h = head(k, "Volta Intelligence – Football Intelligence and Analysis",
+             "Tailored football reports, player comparisons and ongoing analysis for players, clubs, agents and agencies. Clear insight to support better decisions.")
+    h += header(k, links[:-1])
     h += f"""<section class="hero"><div class="wrap">
 <div>
-<h1>Which club needs which player, and who to call.</h1>
-<p class="lede" style="margin-top:26px">A football intelligence and opportunity engine: player performance data, club needs and decision-makers in one place, turned into tailored introductions that win recruitment mandates.</p>
-<div class="cta"><a class="btn" href="#pilot">The January pilot</a><a class="btn ghost" href="#usecase">How a mandate works</a></div></div>
+<h1 style="font-size:clamp(40px,5.4vw,74px);max-width:16ch">Football intelligence. Clear insight. Better decisions.</h1>
+<p class="lede" style="margin-top:26px">Volta Intelligence turns football data into practical insight for players, clubs, agents and agencies. Our tailored reports, comparisons and ongoing analysis help clients understand performance, identify suitable opportunities and make informed decisions across football.</p>
+<p class="lede">Intelligent technology, interpreted through football expertise and tailored to your needs.</p>
+<div class="cta"><a class="btn" href="#contact">Request an analysis package</a><a class="btn ghost" href="#contact">Discuss your requirements</a></div></div>
 {v_mark(I['accent'], 'node', 300, 'big')}
 </div></section>
-{ribbon(["Know", "Match", "Introduce", "Mandate", "Deal"], "›")}
-<section class="sec" id="pilot"><div class="wrap"><div class="split">
-<div><p class="kicker">January 2027 transfer window</p><h2>A working prototype, tested on real mandates.</h2>
-<p class="lede">The first version is built to do one job well before the window opens: match the players Volta can place to clubs with a genuine positional need, and help the team open those conversations with the right person.</p>
-<p class="mute">Club mandates typically carry a 5 to 10% fee. Several mandates in one window would validate the platform commercially before wider build.</p></div>
+<section class="sec" id="services"><div class="wrap">
+<div class="head"><h2>Intelligence built around your football decisions.</h2></div>
+<div class="grid g3">
+<div class="cell"><h3>Player performance and development</h3><p>Assess strengths, playing characteristics and development priorities using relevant performance data and positional benchmarks.</p></div>
+<div class="cell"><h3>Club and squad intelligence</h3><p>Understand squad balance, playing style, positional needs and team performance to support planning and development.</p></div>
+<div class="cell"><h3>Scouting and player-to-club matching</h3><p>Compare player profiles and build shortlists assessed against the role, level and playing approach a club needs.</p></div>
+<div class="cell"><h3>League and market intelligence</h3><p>Compare competitions, player profiles and recruitment markets to understand context, suitability and potential pathways.</p></div>
+<div class="cell"><h3>Bespoke football intelligence</h3><p>Commission research and analysis shaped around a specific football question, trend, project or decision.</p></div>
+</div></div></section>
+<section class="sec alt" id="who"><div class="wrap">
+<div class="head"><h2>Who we help.</h2></div>
+<div class="grid g3">
+<div class="cell"><h3>Players</h3><p>Understand your strengths, how you compare in your role and where to focus your development.</p></div>
+<div class="cell"><h3>Clubs and scouting teams</h3><p>Assess squad needs, compare player profiles and support recruitment and football planning.</p></div>
+<div class="cell"><h3>Agents and agencies</h3><p>Use player analysis, club comparisons and market context to support your players and career discussions.</p></div>
+</div></div></section>
+<section class="sec dark" id="packages"><div class="wrap">
+<div class="head"><h2>Reports and packages.</h2>
+<p class="lede">Choose a focused piece of analysis or ongoing support built around your needs.</p></div>
+<div class="grid g2">
+<div class="cell"><h3>Individual reports and projects</h3><ul><li>Player reports and comparisons</li><li>Scouting and recruitment studies</li><li>Bespoke football research</li></ul></div>
+<div class="cell"><h3>Ongoing intelligence support</h3><ul><li>Player performance monitoring</li><li>Regular scouting and club reports</li><li>Agency analysis packages</li></ul></div>
+</div>
+<p class="lede" style="margin-top:34px;color:#fff"><b>What you receive:</b> clear reports, relevant comparisons and practical interpretation, with the opportunity to discuss what the findings mean for you.</p>
+<p class="mute">Discuss your requirements and we will agree the scope, deliverables and timing with you.</p>
+</div></section>
+<section class="sec" id="how"><div class="wrap"><div class="split">
+<div><h2>How we work.</h2></div>
 <div class="steps">
-<div class="step"><div><h3>Player profiles</h3><p>Volta-supported players with licensed performance data: pressing, ball regains, final-third contribution and physical output, compared against league benchmarks.</p></div></div>
-<div class="step"><div><h3>Club needs</h3><p>Squad depth, departures, contract expiries and recruitment briefs, with each fact's source and confidence.</p></div></div>
-<div class="step"><div><h3>Decision-makers</h3><p>Sporting directors, heads of recruitment and chief scouts, with relationship history.</p></div></div>
-<div class="step"><div><h3>Matched introductions</h3><p>A short, data-backed note for each club, reviewed and sent by Volta, offering to source for that position.</p></div></div>
-<div class="step"><div><h3>Mandate tracking</h3><p>Replies, agreements, shortlists and fees tracked through to completion.</p></div></div>
+<div class="step"><div><h3>Understand your question</h3><p>Tell us what you need to assess and the decision you are trying to make.</p></div></div>
+<div class="step"><div><h3>Agree the brief</h3><p>Confirm the scope, available data, deliverables, timing and fees.</p></div></div>
+<div class="step"><div><h3>Prepare the analysis</h3><p>Bring together relevant data, comparisons and football insight in a clear report.</p></div></div>
+<div class="step"><div><h3>Explain the findings</h3><p>Discuss what the analysis shows and identify useful next steps or ongoing support.</p></div></div>
 </div></div></div></section>
-<section class="sec alt" id="usecase"><div class="wrap">
-<div class="head"><p class="kicker">How a mandate works</p><h2>A club loses its starting left-back. Here is what happens next.</h2></div>
-<div class="steps">
-<div class="step"><div><h3>Detect</h3><p>A confirmed departure updates the club's squad picture. Source and confidence shown.</p></div></div>
-<div class="step"><div><h3>Assess</h3><p>The engine reviews available full-backs against the club's system, level and likely budget.</p></div></div>
-<div class="step"><div><h3>Identify</h3><p>Find the recruitment decision-maker and any previous relationship with Volta.</p></div></div>
-<div class="step"><div><h3>Approach</h3><p>Draft a tailored introduction offering to source left-back profiles. A Volta adviser approves before anything is sent.</p></div></div>
-<div class="step"><div><h3>Authorise</h3><p>Record the club's agreement, scope and fee. Run licensing and conflict checks.</p></div></div>
-<div class="step"><div><h3>Source and present</h3><p>Match candidates by role, level, feasibility and wage, find who represents them, and present a structured shortlist with video and data.</p></div></div>
-<div class="step"><div><h3>Complete</h3><p>Track negotiation, milestones and fee entitlement to completion.</p></div></div>
-</div></div></section>
-<section class="sec dark" id="modules"><div class="wrap">
-<div class="head"><p class="kicker">The platform</p><h2>What the platform covers.</h2></div>
-<div class="grid g3">
-<div class="cell"><h3>Player intelligence</h3><p>Profile, eligibility, contract dates, performance and physical data, video and representation status.</p></div>
-<div class="cell"><h3>Club intelligence and needs</h3><p>Squad depth, expiring deals, decision-makers, playing style and confirmed versus predicted needs.</p></div>
-<div class="cell"><h3>Agent and agency intelligence</h3><p>Licensed agents, verified client lists, relationships and conflicts.</p></div>
-<div class="cell"><h3>Player-to-club matching</h3><p>Recommendations that explain fit, cost, constraints and uncertainty.</p></div>
-<div class="cell"><h3>Contract and transfer radar</h3><p>Expiry alerts at 3, 6 and 12 months, vacancies, staff changes and window deadlines.</p></div>
-<div class="cell"><h3>Relationship CRM</h3><p>Every conversation, reply and agreement with clubs, agents and players.</p></div>
-<div class="cell"><h3>Outreach and presentations</h3><p>Player dossiers and club-specific introductions, reviewed before sending.</p></div>
-<div class="cell"><h3>Mandates and deals</h3><p>From first approach to signed mandate, shortlist and completed transfer.</p></div>
-<div class="cell"><h3>Football assistant</h3><p>"Which clubs in League One need a left-footed centre-back in January, and who do we know there?"</p></div>
-</div></div></section>
-<section class="sec" id="data"><div class="wrap">
-<div class="head"><p class="kicker">Data</p><h2>Built on the data clubs already use.</h2>
-<p class="lede">Clubs judge players with professional event, video and physical data. Volta Intelligence is designed to work with licensed data from established providers, so the evidence we send is in the language recruitment teams trust. Provider selection is under way.</p></div>
-<div class="grid g3">
-<div class="cell"><h3>Event and video data</h3><p>Every on-ball action, linked to the clip, across professional and youth competitions.</p></div>
-<div class="cell"><h3>Physical and off-ball data</h3><p>Speed, distance, high-intensity runs, pressing and positioning.</p></div>
-<div class="cell"><h3>Comparison and fit</h3><p>Similar-player search and how a player's output translates to another league.</p></div>
-</div></div></section>
-<section class="sec alt" id="trust"><div class="wrap"><div class="split">
-<div><p class="kicker">Trust by design</p><h2>Every recommendation shows its evidence.</h2>
-<p class="lede">Facts are labelled confirmed, reported or predicted. External contact always passes a human. Representation rules, minors' protections and data-licence terms are built into the workflow.</p></div>
-<div><table><thead><tr><th>Label</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><b>Confirmed</b></td><td>Official source or direct confirmation</td></tr>
-<tr><td><b>Reported</b></td><td>Third-party information with a traceable source</td></tr>
-<tr><td><b>Predicted</b></td><td>The engine's estimate, shown with its reasons</td></tr>
-<tr><td><b>Unknown</b></td><td>Not available or not verified</td></tr>
-</tbody></table></div>
+{band(HERO_IMG[k], "A football pitch seen from the stands")}
+<section class="sec alt" id="questions"><div class="wrap"><div class="split">
+<div><h2>What would you like to understand?</h2></div>
+<ul class="qs">
+<li>How does my performance compare with players in the same role?</li>
+<li>Which player profiles suit our playing style and squad needs?</li>
+<li>How do these leagues compare for a particular type of player?</li>
+</ul></div></div></section>
+<section class="sec" id="evidence"><div class="wrap"><div class="split">
+<div><h2>Clear evidence. Relevant context. Practical interpretation.</h2></div>
+<p class="lede">We bring relevant performance, physical and contextual data together with football expertise. We explain what the analysis shows, how comparisons have been made and what the findings mean for your question.</p>
 </div></div></section>
 """
-    h += ecosystem_section(k, kicker="Volta", title="Where to go next.", intro="Volta Intelligence is a partner preview within Volta Sports.")
-    h += contact_section(k, "Ask for a walkthrough.", "For clubs, agencies, scouting organisations, data and technology partners.",
-                         ["Club or sporting director", "Agency", "Data or technology partner", "Investor", "Other"], "Request a conversation")
-    h += footer(k, links, "Volta Intelligence: the football recruitment intelligence and mandate engine behind Volta Sports.")
+    h += ecosystem_section(k, title="Part of Volta Sports.", intro="Volta Intelligence is the football intelligence and analysis service within Volta Sports.")
+    h += contact_section(k, "Tell us what you want to understand.", "Tell us who you are, what you would like to assess and when you need it. We will discuss the right analysis package and agree the scope with you.",
+                         ["Player", "Club or scouting team", "Agent or agency", "Other football organisation"], "Request an analysis package",
+                         service_options=["Report or comparison", "Ongoing analysis support", "Bespoke research project"],
+                         message_label="What would you like to understand, and when do you need it?")
+    h += footer(k, links[:-1], "Volta Intelligence provides football intelligence and analysis services for players, clubs, agents and agencies.")
     write(k, h)
 
 
@@ -724,8 +771,8 @@ def og_images():
     from playwright.sync_api import sync_playwright
     here = os.path.dirname(os.path.abspath(__file__))
     lines = {"volta-group": "Developed, not just discovered.", "team-volta": "Assessment camps, training and showcase fixtures.",
-             "volta-management": "One player, one team.", "volta-consultancy": "Advice for buying and running football clubs.",
-             "volta-intelligence": "Which club needs which player, and who to call.", "volta-africa": "African football talent, beginning in Ghana."}
+             "volta-management": "One player, one team.", "volta-consultancy": "Football expertise. Global connections. Practical delivery.",
+             "volta-intelligence": "Football intelligence. Clear insight. Better decisions.", "volta-africa": "African football talent, beginning in Ghana."}
     with sync_playwright() as p:
         br = p.chromium.launch(); pg = br.new_page(viewport={"width": 1200, "height": 630})
         for k in ORDER:

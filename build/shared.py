@@ -36,13 +36,13 @@ SITES = {
     },
     "volta-consultancy": {
         "name": "Volta Consultancy", "short": "Volta", "sub": "Consultancy",
-        "tag": "Club acquisitions, multi-club ownership and football investment advisory",
+        "tag": "Football expertise, global connections and practical delivery for clubs and investors",
         "url": "https://voltaconsultancy.co.uk", "accent": "#0F5F3C", "hot": "#1F8A5B", "onhot": "#fff", "ink": "#121212",
         "symbol": "circle",
     },
     "volta-intelligence": {
         "name": "Volta Intelligence", "short": "Volta", "sub": "Intelligence",
-        "tag": "The global football CRM and opportunity engine",
+        "tag": "Football intelligence and analysis for players, clubs, agents and agencies",
         "url": "https://voltaintelligence.co.uk", "accent": "#14355E", "hot": "#2F6FC2", "onhot": "#fff", "ink": "#121212",
         "symbol": "node",
     },
@@ -73,7 +73,7 @@ LINKS = {
     "team-volta": ["volta-group", "showcase"],
     "volta-management": ["volta-group", "volta-consultancy"],
     "volta-consultancy": ["volta-group", "volta-management"],
-    "volta-intelligence": ["volta-group", "partners"],
+    "volta-intelligence": ["volta-group"],
     "volta-africa": ["partners", "volta-intelligence"],
     "partners": ORDER,
 }
@@ -88,8 +88,8 @@ ROLES = {
     "volta-group": "Volta Sports: the divisions in one place",
     "team-volta": "Player development and identification",
     "volta-management": "Representation and athlete management",
-    "volta-consultancy": "Investment and acquisition advisory",
-    "volta-intelligence": "Football CRM and opportunity engine",
+    "volta-consultancy": "Club advisory, investment and training camps",
+    "volta-intelligence": "Football intelligence and analysis",
     "volta-africa": "African talent intelligence, Ghana first",
 }
 
@@ -307,6 +307,30 @@ footer .disc{border:1px solid #2b2b2b;padding:16px 18px;margin-top:30px;color:#B
 .journey .path{font-family:var(--display);font-weight:700;font-size:17px;line-height:1.35;margin-bottom:10px;letter-spacing:-.01em}
 .journey .who{font-size:13.5px;color:var(--mute)}
 .journey .who a{color:#000;font-weight:600}
+.creds{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:2px solid #000;border-bottom:1px solid #000;margin-top:34px}
+.creds div{padding:22px 22px 20px 0}
+.creds div+div{border-left:1px solid #000;padding-left:22px}
+.creds b{display:block;font-family:var(--display);font-weight:800;font-size:19px;letter-spacing:-.01em;line-height:1.25}
+@media (max-width:700px){.creds{grid-template-columns:1fr}.creds div+div{border-left:0;border-top:1px solid #000;padding-left:0}}
+.pj{border-top:2px solid #000;padding-top:18px;display:flex;flex-direction:column;gap:10px}
+.pj .stage{font-size:13.5px;color:var(--mute);font-weight:600}
+.pj h3{margin:0;font-size:22px;line-height:1.2}
+.route{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.route span{border:1px solid #000;padding:4px 10px;border-radius:999px;background:#fff}
+.route i{font-style:normal;color:var(--gold);font-weight:800}
+.pj p{margin:0;color:var(--ink-2)}
+.dev{background:#000;color:#fff;padding:clamp(28px,4vw,48px)}
+.dev h2{color:#fff;max-width:28ch}
+.dev .lane{display:grid;grid-template-columns:repeat(3,1fr);margin-top:34px;border-top:1px solid rgba(255,255,255,.35)}
+.dev .lane div{padding:18px 18px 18px 0;font-family:var(--display);font-weight:800;font-size:clamp(20px,2.4vw,30px)}
+.dev .lane div+div{border-left:1px solid rgba(255,255,255,.35);padding-left:18px}
+.dev .bar{margin-top:6px;background:var(--gold);color:#000;font-weight:700;padding:12px 18px;font-size:15px}
+.dev .bar+.bar{background:#fff}
+.dev small{display:block;margin-top:18px;color:#BDBDBD;font-size:13.5px}
+@media (max-width:600px){.dev .lane{grid-template-columns:1fr}.dev .lane div+div{border-left:0;padding-left:0;border-top:1px solid rgba(255,255,255,.35)}}
+.qs{list-style:none;margin:0;padding:0;border-top:1px solid #000}
+.qs li{padding:20px 0;border-bottom:1px solid #000;font-family:var(--display);font-weight:700;font-size:clamp(18px,2vw,24px);letter-spacing:-.01em;line-height:1.3}
+.sec.dark .qs,.sec.dark .qs li{border-color:rgba(255,255,255,.35)}
 """
 
 
@@ -404,10 +428,14 @@ def ecosystem_section(site_key, kicker="Part of Volta Sports", title=None, intro
 """
 
 
-def contact_section(site_key, title, body, enquiry_types, button="Send enquiry", player_fields=False):
+def contact_section(site_key, title, body, enquiry_types, button="Send enquiry", player_fields=False, service_options=None, message_label="Message"):
     code, reply = DIVISION[site_key]
     opts = "".join(f"<option>{o}</option>" for o in enquiry_types)
     extra = ""
+    service = ""
+    if service_options:
+        sopts = "".join(f"<option>{o}</option>" for o in service_options)
+        service = f'<label>Service required<select name="service">{sopts}</select></label>'
     if player_fields:
         extra = """<div class="row2"><label>Player age group<select name="age_group"><option value="">Choose</option><option>Under 12</option><option>U12 to U14</option><option>U15 to U16</option><option>U17 to U18</option><option>U19 to U23</option><option>Senior (23+)</option></select></label>
 <label>Town or postcode area<input name="location" maxlength="80" placeholder="e.g. Reading or RG30" autocomplete="postal-code"></label></div>"""
@@ -424,7 +452,8 @@ def contact_section(site_key, title, body, enquiry_types, button="Send enquiry",
 <label>Organisation (if any)<input name="organisation" maxlength="160" autocomplete="organization"></label></div>
 {extra}
 <label>Enquiry type<select name="enquiry_type">{opts}</select></label>
-<label>Message<textarea name="message" required maxlength="4000"></textarea></label>
+{service}
+<label>{message_label}<textarea name="message" required maxlength="4000"></textarea></label>
 <button class="btn" type="submit">{button}</button>
 </form>
 <div class="ok" id="ok" role="status">Thank you. Your enquiry has been received and the Volta team will come back to you directly from {reply}.</div>
@@ -440,6 +469,7 @@ if(!f.reportValidity())return;
 var d=Object.fromEntries(new FormData(f).entries());
 if(d.website){{f.style.display='none';document.getElementById('ok').style.display='block';return;}}
 delete d.website;
+if(d.service){{d.message='Service required: '+d.service+'\n\n'+(d.message||'');}}delete d.service;
 Object.keys(d).forEach(function(k){{if(d[k]==='')d[k]=null;}});
 d.source_url=location.href.slice(0,400);
 var b=f.querySelector('button');b.disabled=true;b.textContent='Sending…';
