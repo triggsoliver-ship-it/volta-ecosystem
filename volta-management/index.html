@@ -314,9 +314,7 @@ if(!f.reportValidity())return;
 var d=Object.fromEntries(new FormData(f).entries());
 if(d.website){f.style.display='none';document.getElementById('ok').style.display='block';return;}
 delete d.website;
-if(d.service){d.message='Service required: '+d.service+'
-
-'+(d.message||'');}delete d.service;
+if(d.service){d.message='Service required: '+d.service+'\n\n'+(d.message||'');}delete d.service;
 Object.keys(d).forEach(function(k){if(d[k]==='')d[k]=null;});
 d.source_url=location.href.slice(0,400);
 var b=f.querySelector('button');b.disabled=true;b.textContent='Sending…';
