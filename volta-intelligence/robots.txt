@@ -1,3 +1,4 @@
-# Not for search indexing yet
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /partners
+Sitemap: https://voltaintelligence.co.uk/sitemap.xml

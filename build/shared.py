@@ -93,7 +93,7 @@ ROLES = {
     "volta-africa": "African talent intelligence, Ghana first",
 }
 
-NOINDEX_SITES = {"volta-intelligence", "volta-africa"}
+NOINDEX_SITES = {"volta-africa"}
 
 # Free-to-use stock photography (Unsplash licence), served from the Unsplash image CDN.
 IMG = "https://images.unsplash.com/"
@@ -136,6 +136,12 @@ def v_mark(accent, symbol="mark", size=120, cls=""):
             f'aria-hidden="true" focusable="false">'
             f'<path d="M8 6h34l18 70 18-70h34L78 116H42z" fill="{accent}" stroke="{GOLD}" stroke-width="6" stroke-linejoin="round"/>'
             f'{sym}</svg>')
+
+
+def favicon_svg(accent):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            f'<rect width="64" height="64" rx="12" fill="{PAPER}"/>'
+            f'<path d="M10 10h14l8 30 8-30h14L40 56H24z" fill="{accent}" stroke="{GOLD}" stroke-width="3" stroke-linejoin="round"/></svg>')
 
 
 def favicon(accent):
@@ -187,7 +193,9 @@ p{margin:0 0 1em}
 .menu{display:none;background:none;border:1px solid #fff;color:#fff;border-radius:2px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:900px){.nav{display:none;position:absolute;left:0;right:0;top:72px;background:#000;border-bottom:1px solid #262626;flex-direction:column;align-items:flex-start;gap:18px;padding:20px var(--gutter) 26px}.nav.open{display:flex}.menu{display:block}}
 /* hero */
-.hero{position:relative;overflow:hidden;background:#000 var(--img,none) center/cover no-repeat;color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
+.hero{position:relative;overflow:hidden;background:#000 var(--img,none) center/cover no-repeat;}
+@media (max-width:760px){.hero{background-image:var(--img-s,var(--img,none))}}
+.hero{color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
 .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.72) 48%,rgba(0,0,0,.38) 100%),linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 45%);pointer-events:none}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--hot)}
 .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:clamp(28px,5vw,72px);align-items:end}
@@ -334,6 +342,67 @@ footer .disc{border:1px solid #2b2b2b;padding:16px 18px;margin-top:30px;color:#B
 """
 
 
+INDEXNOW_KEY = "1d944c00744b1849cb52c6222cdf7a11"
+TODAY = __import__("datetime").date.today().isoformat()
+ADDRESS = {"@type": "PostalAddress", "streetAddress": "46 Cranbury Road", "addressLocality": "Reading",
+           "addressRegion": "Berkshire", "postalCode": "RG30 2XD", "addressCountry": "GB"}
+# Services as worded on each site (approved copy only).
+SERVICES = {
+    "volta-group": ["Player development and assessment camps", "Player representation and athlete management", "Football club advisory and training camps"],
+    "team-volta": ["Two-day football assessment camps", "Weekly football training", "Showcase fixtures against professional academies"],
+    "volta-management": ["Player intermediary", "Club intermediary and recruitment mandates", "Contract negotiation",
+                         "Performance management and career development", "Athlete care"],
+    "volta-consultancy": ["Club acquisitions", "Multi-club development", "Stakeholder management", "Academy and football business",
+                          "Global training camps and team logistics"],
+    "volta-intelligence": ["Player performance and development analysis", "Club and squad intelligence", "Scouting and player-to-club matching",
+                           "League and market intelligence", "Bespoke football intelligence"],
+}
+KNOWS = {
+    "volta-group": ["Football player development", "Football agent services", "Football club investment"],
+    "team-volta": ["Football trials", "Football assessment camps", "Youth football development", "Football academy pathways"],
+    "volta-management": ["Football agent", "Player representation", "Football player performance management", "Athlete care"],
+    "volta-consultancy": ["Football club acquisition", "Multi-club ownership", "Football academy development", "Football training camps abroad"],
+    "volta-intelligence": ["Football data analysis", "Football scouting reports", "Player performance analysis", "Football recruitment analysis"],
+}
+AREA = {"team-volta": [{"@type": "City", "name": "Reading"}, {"@type": "City", "name": "Southampton"}, {"@type": "Country", "name": "United Kingdom"}]}
+
+
+def schema_graph(site_key, desc, canon, title):
+    s = SITES[site_key]
+    url = s["url"]
+    oid = url + "/#organization"
+    org = {
+        "@type": "SportsOrganization" if site_key == "team-volta" else "Organization",
+        "@id": oid, "name": s["name"], "alternateName": "Volta", "url": url + "/",
+        "logo": {"@type": "ImageObject", "url": url + "/logo.png", "width": 512, "height": 512},
+        "image": url + "/og.png", "description": desc,
+        "email": "athletemanagement@voltasports.com", "address": ADDRESS,
+        "contactPoint": {"@type": "ContactPoint", "contactType": "enquiries", "email": "athletemanagement@voltasports.com",
+                         "availableLanguage": ["English"], "areaServed": "Worldwide"},
+        "areaServed": AREA.get(site_key, "Worldwide"),
+        "knowsAbout": KNOWS.get(site_key, []),
+        "sameAs": [SITES[k]["url"] + "/" for k in ORDER if k != site_key and k not in NOINDEX_SITES],
+    }
+    if site_key == "team-volta":
+        org["sport"] = "Football"
+    if site_key != "volta-group":
+        org["parentOrganization"] = {"@id": SITES["volta-group"]["url"] + "/#organization", "name": "Volta Sports", "url": SITES["volta-group"]["url"] + "/"}
+    else:
+        org["subOrganization"] = [{"@type": "Organization", "name": SITES[k]["name"], "url": SITES[k]["url"] + "/"} for k in ORDER if k not in NOINDEX_SITES and k != site_key]
+    if SERVICES.get(site_key):
+        org["hasOfferCatalog"] = {"@type": "OfferCatalog", "name": s["name"] + " services", "itemListElement": [
+            {"@type": "Offer", "itemOffered": {"@type": "Service", "name": n, "provider": {"@id": oid}, "areaServed": AREA.get(site_key, "Worldwide")}}
+            for n in SERVICES[site_key]]}
+    graph = [org,
+             {"@type": "WebSite", "@id": url + "/#website", "url": url + "/", "name": s["name"], "alternateName": ["Volta", s["name"].replace(" ", "")],
+              "publisher": {"@id": oid}, "inLanguage": "en-GB"},
+             {"@type": "WebPage", "@id": canon + "#webpage", "url": canon, "name": title, "description": desc,
+              "isPartOf": {"@id": url + "/#website"}, "about": {"@id": oid}, "inLanguage": "en-GB", "dateModified": TODAY,
+              "primaryImageOfPage": {"@type": "ImageObject", "url": url + "/og.png"}}]
+    import json
+    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+
+
 def head(site_key, title, desc, extra_jsonld="", path="/", noindex=False):
     s = SITES[site_key]
     canon = s["url"] + ("" if path == "/" else path)
@@ -346,9 +415,7 @@ def head(site_key, title, desc, extra_jsonld="", path="/", noindex=False):
         "parentOrganization": {"@type": "Organization", "name": "Volta Sports", "url": SITES["volta-group"]["url"]} if site_key != "volta-group" else None,
         "sameAs": [SITES[k]["url"] for k in LINKS.get(site_key, []) if k in SITES],
     }
-    org = {k: v for k, v in org.items() if v is not None}
-    import json
-    jsonld = json.dumps(org, ensure_ascii=False)
+    jsonld = schema_graph(site_key, desc, canon if path != "/" else s["url"] + "/", title)
     kws = ", ".join(["Volta", s["name"], "football", s["tag"]])
     return f"""<!doctype html>
 <html lang="en-GB">
@@ -359,22 +426,25 @@ def head(site_key, title, desc, extra_jsonld="", path="/", noindex=False):
 <meta name="description" content="{desc}">
 <meta name="keywords" content="{kws}">
 <meta name="robots" content="{'noindex,nofollow' if (PREVIEW or noindex or site_key in NOINDEX_SITES) else 'index,follow,max-image-preview:large'}">
-<link rel="canonical" href="{canon}">
+<link rel="canonical" href="{canon if path != '/' else s['url'] + '/'}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{s['name']}">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
-<meta property="og:url" content="{canon}">
+<meta property="og:url" content="{canon if path != '/' else s['url'] + '/'}">
 <meta property="og:image" content="{s['url']}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{s['name']}">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{desc}">
 <meta name="twitter:image" content="{s['url']}/og.png">
 <meta name="theme-color" content="{s['accent']}">
-<link rel="icon" href="{favicon(s['accent'])}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>{CSS.replace('ACCENTD', s['hot']).replace('ONHOT', s['onhot']).replace('ACCENT', s['accent'])}</style>
@@ -508,8 +578,9 @@ def footer(site_key, links, blurb, disclaimer="", eco_keys=None, home="/"):
 
 def sitemap(site_key, paths=("/",)):
     s = SITES[site_key]
-    urls = "".join(f"<url><loc>{s['url']}{p if p != '/' else '/'}</loc><changefreq>weekly</changefreq><priority>{'1.0' if p == '/' else '0.8'}</priority></url>" for p in paths)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    img = f"<image:image><image:loc>{s['url']}/og.png</image:loc></image:image>"
+    urls = "".join(f"<url><loc>{s['url']}{p if p != '/' else '/'}</loc><lastmod>{TODAY}</lastmod>{img if p == '/' else ''}</url>" for p in paths)
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">{urls}</urlset>'
 
 
 def robots(site_key):

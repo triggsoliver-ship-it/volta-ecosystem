@@ -22,8 +22,9 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
     html = re.sub(r'<span class="draft">.*?</span>', '', html)
     html = html.replace(" ↗", "").replace("↗", "")
     if HERO_IMG.get(site_key):
-        html = html.replace('<section class="hero">', f'<section class="hero" style="--img:url({photo(HERO_IMG[site_key], 2200)})">', 1)
-        html = html.replace('<link rel="preload" href="/fonts/montserrat.woff2"', f'<link rel="preconnect" href="https://images.unsplash.com">\n<link rel="preload" as="image" href="{photo(HERO_IMG[site_key], 2200)}">\n<link rel="preload" href="/fonts/montserrat.woff2"', 1)
+        big, small = photo(HERO_IMG[site_key], 2200), photo(HERO_IMG[site_key], 900)
+        html = html.replace('<section class="hero">', f'<section class="hero" style="--img:url({big});--img-s:url({small})">', 1)
+        html = html.replace('<link rel="preload" href="/fonts/montserrat.woff2"', f'<link rel="preconnect" href="https://images.unsplash.com">\n<link rel="preload" as="image" href="{big}" media="(min-width:761px)" fetchpriority="high">\n<link rel="preload" as="image" href="{small}" media="(max-width:760px)" fetchpriority="high">\n<link rel="preload" href="/fonts/montserrat.woff2"', 1)
     open(p, "w").write(html)
     if path == "index.html":
         open(os.path.join(d, "sitemap.xml"), "w").write(sitemap(site_key))
@@ -32,6 +33,8 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
         shutil.copytree(os.path.join(os.path.dirname(__file__), "fonts"), os.path.join(d, "fonts"), dirs_exist_ok=True)
         # Google Search Console ownership file (same file for every site on Oli's Google account). Do not remove.
         open(os.path.join(d, "googlea33b0815e7fc268d.html"), "w").write("google-site-verification: googlea33b0815e7fc268d.html")
+        open(os.path.join(d, f"{INDEXNOW_KEY}.txt"), "w").write(INDEXNOW_KEY)
+        open(os.path.join(d, "favicon.svg"), "w").write(favicon_svg(SITES[site_key]["accent"]))
     if protect is not None:
         open(os.path.join(d, "middleware.js"), "w").write(middleware_js(protect))
         open(os.path.join(d, "package.json"), "w").write(PACKAGE_JSON)
@@ -89,7 +92,7 @@ def journeys(items, label):
 def hub_public():
     k = "volta-group"
     links = [("#divisions", "Divisions"), ("#record", "Track record"), ("#values", "Values")]
-    h = head(k, "Volta Sports | Player development, athlete management and football advisory",
+    h = head(k, "Volta Sports | Football Development, Representation and Advisory",
              "Volta Sports brings together Team Volta player development and assessments, Volta Management athlete representation, and Volta Consultancy football investment advisory.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
@@ -415,8 +418,8 @@ export async function GET() {
 def team():
     k = "team-volta"
     links = [("#camps", "Assessment camps"), ("#pathway", "Pathway"), ("#record", "Track record"), ("#archive", "Showcases"), ("#parents", "Parents")]
-    h = head(k, "Team Volta | Football assessment camps, training and showcase fixtures",
-             "Team Volta assessment camps, weekly training and showcase fixtures against professional academies for grassroots, academy and released players. 40+ showcase fixtures, 100+ trials secured.")
+    h = head(k, "Football Trials in Reading and Southampton | Team Volta",
+             "Football trials for grassroots, academy and released players: two-day assessment camps in Reading and Southampton run by UEFA-qualified coaches, weekly training and showcase fixtures against professional academies. 40+ showcase fixtures, 100+ trials secured.")
     h += header(k, links)
     rows, n = fixtures_archive()
     h += f"""<section class="hero"><div class="wrap">
@@ -524,7 +527,7 @@ def player_journeys():
 def management():
     k = "volta-management"
     links = [("#team", "More than an agent"), ("#journeys", "Player journeys"), ("#services", "What we do"), ("#reach", "Global reach"), ("#how", "How we work")]
-    h = head(k, "Volta Management | Player representation, performance management and athlete care",
+    h = head(k, "Football Agent and Player Representation | Volta Management",
              "Volta Management represents professional and emerging footballers. A dedicated agent for every player, with performance management and athlete care brought together under one coordinated plan.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
@@ -597,7 +600,7 @@ def management():
 def consultancy():
     k = "volta-consultancy"
     links = [("#services", "Services"), ("#how", "How we work"), ("#engine", "How we find opportunities"), ("#who", "Who we work with")]
-    h = head(k, "Volta Consultancy | Club acquisitions, multi-club structures, academies and training camps",
+    h = head(k, "Football Club Advisory and Training Camps | Volta Consultancy",
              "Independent football expertise for clubs, qualified investors, ownership groups and football organisations: club evaluation and acquisitions, multi-club structures, academy development and training camps worldwide.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
@@ -789,6 +792,14 @@ h1{{font-size:78px;line-height:1;letter-spacing:-.035em;font-weight:800;margin:0
 <h1>{lines[k]}</h1><div class="u">{s['url'].replace('https://', '')}</div></div></body></html>"""
             tmp = os.path.join(OUT, "_og.html"); open(tmp, "w").write(html); pg.goto("file://" + os.path.abspath(tmp)); pg.wait_for_timeout(300); os.remove(tmp)
             pg.screenshot(path=os.path.join(OUT, k, "og.png"))
+            for name, size in (("logo.png", 512), ("apple-touch-icon.png", 180), ("favicon-48.png", 48)):
+                pad = "background:#F6F2EA" if name != "logo.png" else "background:#fff"
+                ih = f'<html><body style="margin:0;width:{size}px;height:{size}px;{pad};display:flex;align-items:center;justify-content:center">{v_mark(s["accent"], s["symbol"] if size > 48 else "none", int(size*0.62))}</body></html>'
+                if size == 48:
+                    ih = f'<html><body style="margin:0">{favicon_svg(s["accent"]).replace("<svg ", "<svg width=48 height=48 ")}</body></html>'
+                pg.set_viewport_size({"width": size, "height": size}); pg.set_content(ih); pg.wait_for_timeout(100)
+                pg.screenshot(path=os.path.join(OUT, k, name), omit_background=False)
+            pg.set_viewport_size({"width": 1200, "height": 630})
         br.close()
 
 

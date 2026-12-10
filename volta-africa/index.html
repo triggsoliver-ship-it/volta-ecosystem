@@ -7,22 +7,25 @@
 <meta name="description" content="Private partner preview: African football scouting, development and recruitment intelligence, beginning in Ghana.">
 <meta name="keywords" content="Volta, Volta Africa, football, African football scouting, development and recruitment intelligence">
 <meta name="robots" content="noindex,nofollow">
-<link rel="canonical" href="https://volta-africa.vercel.app">
+<link rel="canonical" href="https://volta-africa.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Volta Africa">
 <meta property="og:title" content="Volta Africa | Partner preview">
 <meta property="og:description" content="Private partner preview: African football scouting, development and recruitment intelligence, beginning in Ghana.">
-<meta property="og:url" content="https://volta-africa.vercel.app">
+<meta property="og:url" content="https://volta-africa.vercel.app/">
 <meta property="og:image" content="https://volta-africa.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Volta Africa">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Volta Africa | Partner preview">
 <meta name="twitter:description" content="Private partner preview: African football scouting, development and recruitment intelligence, beginning in Ghana.">
 <meta name="twitter:image" content="https://volta-africa.vercel.app/og.png">
 <meta name="theme-color" content="#C8541A">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%23F6F2EA%22/%3E%3Cpath%20d%3D%22M10%2010h14l8%2030%208-30h14L40%2056H24z%22%20fill%3D%22%23C8541A%22%20stroke%3D%22%23C9A24B%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -66,7 +69,9 @@ p{margin:0 0 1em}
 .menu{display:none;background:none;border:1px solid #fff;color:#fff;border-radius:2px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:900px){.nav{display:none;position:absolute;left:0;right:0;top:72px;background:#000;border-bottom:1px solid #262626;flex-direction:column;align-items:flex-start;gap:18px;padding:20px var(--gutter) 26px}.nav.open{display:flex}.menu{display:block}}
 /* hero */
-.hero{position:relative;overflow:hidden;background:#000 var(--img,none) center/cover no-repeat;color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
+.hero{position:relative;overflow:hidden;background:#000 var(--img,none) center/cover no-repeat;}
+@media (max-width:760px){.hero{background-image:var(--img-s,var(--img,none))}}
+.hero{color:#fff;padding:clamp(56px,9vw,128px) 0 clamp(48px,7vw,96px)}
 .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.72) 48%,rgba(0,0,0,.38) 100%),linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 45%);pointer-events:none}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--hot)}
 .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:clamp(28px,5vw,72px);align-items:end}
@@ -211,7 +216,7 @@ footer .disc{border:1px solid #2b2b2b;padding:16px 18px;margin-top:30px;color:#B
 .qs li{padding:20px 0;border-bottom:1px solid #000;font-family:var(--display);font-weight:700;font-size:clamp(18px,2vw,24px);letter-spacing:-.01em;line-height:1.3}
 .sec.dark .qs,.sec.dark .qs li{border-color:rgba(255,255,255,.35)}
 </style>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "Volta Africa", "url": "https://volta-africa.vercel.app", "description": "Private partner preview: African football scouting, development and recruitment intelligence, beginning in Ghana.", "parentOrganization": {"@type": "Organization", "name": "Volta Sports", "url": "https://voltasports.co.uk"}, "sameAs": ["https://voltaintelligence.co.uk"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://volta-africa.vercel.app/#organization", "name": "Volta Africa", "alternateName": "Volta", "url": "https://volta-africa.vercel.app/", "logo": {"@type": "ImageObject", "url": "https://volta-africa.vercel.app/logo.png", "width": 512, "height": 512}, "image": "https://volta-africa.vercel.app/og.png", "description": "Private partner preview: African football scouting, development and recruitment intelligence, beginning in Ghana.", "email": "athletemanagement@voltasports.com", "address": {"@type": "PostalAddress", "streetAddress": "46 Cranbury Road", "addressLocality": "Reading", "addressRegion": "Berkshire", "postalCode": "RG30 2XD", "addressCountry": "GB"}, "contactPoint": {"@type": "ContactPoint", "contactType": "enquiries", "email": "athletemanagement@voltasports.com", "availableLanguage": ["English"], "areaServed": "Worldwide"}, "areaServed": "Worldwide", "knowsAbout": [], "sameAs": ["https://voltasports.co.uk/", "https://voltasports.com/", "https://voltamanagement.co.uk/", "https://voltaconsultancy.co.uk/", "https://voltaintelligence.co.uk/"], "parentOrganization": {"@id": "https://voltasports.co.uk/#organization", "name": "Volta Sports", "url": "https://voltasports.co.uk/"}}, {"@type": "WebSite", "@id": "https://volta-africa.vercel.app/#website", "url": "https://volta-africa.vercel.app/", "name": "Volta Africa", "alternateName": ["Volta", "VoltaAfrica"], "publisher": {"@id": "https://volta-africa.vercel.app/#organization"}, "inLanguage": "en-GB"}, {"@type": "WebPage", "@id": "https://volta-africa.vercel.app/#webpage", "url": "https://volta-africa.vercel.app/", "name": "Volta Africa | Partner preview", "description": "Private partner preview: African football scouting, development and recruitment intelligence, beginning in Ghana.", "isPartOf": {"@id": "https://volta-africa.vercel.app/#website"}, "about": {"@id": "https://volta-africa.vercel.app/#organization"}, "inLanguage": "en-GB", "dateModified": "2026-12-10", "primaryImageOfPage": {"@type": "ImageObject", "url": "https://volta-africa.vercel.app/og.png"}}]}</script>
 
 </head>
 <body>
