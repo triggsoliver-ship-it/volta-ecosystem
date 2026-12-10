@@ -109,7 +109,7 @@ def journeys(items, label):
 def hub_public():
     k = "volta-group"
     links = [("#divisions", "Divisions"), ("#record", "Track record"), ("#values", "Values")]
-    h = head(k, "Volta Sports | Football Development, Representation and Advisory",
+    h = head(k, "Volta Sports | Football Development and Advisory",
              "Volta Sports brings together Team Volta player development and assessments, Volta Management athlete representation, and Volta Consultancy football investment advisory.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
@@ -435,7 +435,7 @@ export async function GET() {
 def team():
     k = "team-volta"
     links = [("#camps", "Assessment camps"), ("#pathway", "Pathway"), ("#record", "Track record"), ("#archive", "Showcases"), ("#parents", "Parents")]
-    h = head(k, "Football Trials in Reading and Southampton | Team Volta",
+    h = head(k, "Team Volta | Football Assessment Camps and Showcase Fixtures",
              "Football trials for grassroots, academy and released players: two-day assessment camps in Reading and Southampton run by UEFA-qualified coaches, weekly training and showcase fixtures against professional academies. 40+ showcase fixtures, 100+ trials secured.")
     h += header(k, links)
     rows, n = fixtures_archive()
@@ -617,7 +617,7 @@ def management():
 def consultancy():
     k = "volta-consultancy"
     links = [("#services", "Services"), ("#how", "How we work"), ("#engine", "How we find opportunities"), ("#who", "Who we work with")]
-    h = head(k, "Football Club Advisory and Training Camps | Volta Consultancy",
+    h = head(k, "Club Advisory and Training Camps | Volta Consultancy",
              "Independent football expertise for clubs, qualified investors, ownership groups and football organisations: club evaluation and acquisitions, multi-club structures, academy development and training camps worldwide.")
     h += header(k, links)
     h += f"""<section class="hero"><div class="wrap">
