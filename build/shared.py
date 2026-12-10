@@ -339,6 +339,12 @@ footer .disc{border:1px solid #2b2b2b;padding:16px 18px;margin-top:30px;color:#B
 .qs{list-style:none;margin:0;padding:0;border-top:1px solid #000}
 .qs li{padding:20px 0;border-bottom:1px solid #000;font-family:var(--display);font-weight:700;font-size:clamp(18px,2vw,24px);letter-spacing:-.01em;line-height:1.3}
 .sec.dark .qs,.sec.dark .qs li{border-color:rgba(255,255,255,.35)}
+.crumbs{font-size:14px;color:#BDBDBD;margin-bottom:22px}.crumbs a{color:#fff;font-weight:600}
+.faq{border-top:1px solid #000;padding:18px 0}.faq:last-child{border-bottom:1px solid #000}
+.faq summary{cursor:pointer;font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:-.01em;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--gold);font-size:24px;line-height:1}
+.faq[open] summary::after{content:"–"}.faq p{margin:12px 0 0;color:var(--ink-2)}
+a.rel{display:block;text-decoration:none;color:inherit}a.rel:hover h3{text-decoration:underline;text-underline-offset:4px}
 """
 
 

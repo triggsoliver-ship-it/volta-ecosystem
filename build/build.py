@@ -2,6 +2,7 @@ import os, sys, json, shutil, re
 sys.path.insert(0, os.path.dirname(__file__))
 from shared import *
 from data import FIXTURES, TRACK, TEAM_JOURNEYS, MANAGEMENT_JOURNEYS, MEDIA_MIX
+import topics as TP
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "sites")
 G, T, M, C, I, A = [SITES[k] for k in ORDER]
@@ -25,9 +26,11 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
         big, small = photo(HERO_IMG[site_key], 2200), photo(HERO_IMG[site_key], 900)
         html = html.replace('<section class="hero">', f'<section class="hero" style="--img:url({big});--img-s:url({small})">', 1)
         html = html.replace('<link rel="preload" href="/fonts/montserrat.woff2"', f'<link rel="preconnect" href="https://images.unsplash.com">\n<link rel="preload" as="image" href="{big}" media="(min-width:761px)" fetchpriority="high">\n<link rel="preload" as="image" href="{small}" media="(max-width:760px)" fetchpriority="high">\n<link rel="preload" href="/fonts/montserrat.woff2"', 1)
+    if path == "index.html" and TP.TOPICS.get(site_key):
+        html = html.replace('<section class="sec" id="ecosystem">', TP.topics_block(site_key) + '<section class="sec" id="ecosystem">', 1)
     open(p, "w").write(html)
     if path == "index.html":
-        open(os.path.join(d, "sitemap.xml"), "w").write(sitemap(site_key))
+        open(os.path.join(d, "sitemap.xml"), "w").write(sitemap(site_key, ["/"] + ["/" + t["slug"] for t in TP.TOPICS.get(site_key, [])]))
         open(os.path.join(d, "robots.txt"), "w").write(robots(site_key))
         open(os.path.join(d, "vercel.json"), "w").write(VERCEL_JSON)
         shutil.copytree(os.path.join(os.path.dirname(__file__), "fonts"), os.path.join(d, "fonts"), dirs_exist_ok=True)
@@ -769,6 +772,34 @@ def africa():
     write(k, h, protect=["/:path*"])
 
 
+TOPIC_SETUP = {
+    "team-volta": ([("#camps", "Assessment camps"), ("#pathway", "Pathway"), ("#record", "Track record"), ("#parents", "Parents")],
+                   (("Ask about a camp.", "Tell us about the player, their age group and where you are. We will explain the camps and what happens next.",
+                     ["Assessment camp enquiry", "Weekly training group", "Club or academy", "Parent or guardian question", "Other"], "Send enquiry"), {"player_fields": True}),
+                   "Team Volta develops grassroots, academy and released players through fair assessment, structured training and honest pathways.", TEAM_DISCLAIMER),
+    "volta-management": ([("#team", "More than an agent"), ("#journeys", "Player journeys"), ("#services", "What we do"), ("#how", "How we work")],
+                         (("Let's talk about your career.", "For players, families and clubs. Tell us where you are and what you are trying to achieve.",
+                           ["Player enquiry", "Family or guardian", "Club: recruitment mandate", "Club: other", "Agent partnership", "Other"], "Start a conversation"), {}),
+                         "Volta Management is the representation and athlete-management team within Volta Sports.", ""),
+    "volta-consultancy": ([("#services", "Services"), ("#how", "How we work"), ("#who", "Who we work with")],
+                          (("Talk to us in confidence.", "Tell us about your club, project or investment, the markets you have in mind and your timing. We reply directly and in confidence.",
+                            ["Club or football organisation", "Training camp enquiry", "Investor or family office", "Ownership group", "Professional adviser referral", "Other"], "Request a conversation"), {}),
+                          "Volta Consultancy provides independent football expertise, global connections and practical delivery for clubs, investors and football organisations.", ""),
+    "volta-intelligence": ([("#services", "Services"), ("#who", "Who we help"), ("#packages", "Reports and packages"), ("#how", "How we work")],
+                           (("Tell us what you want to understand.", "Tell us who you are, what you would like to assess and when you need it. We will discuss the right analysis package and agree the scope with you.",
+                             ["Player", "Club or scouting team", "Agent or agency", "Other football organisation"], "Request an analysis package"),
+                            {"service_options": ["Report or comparison", "Ongoing analysis support", "Bespoke research project"],
+                             "message_label": "What would you like to understand, and when do you need it?"}),
+                           "Volta Intelligence provides football intelligence and analysis services for players, clubs, agents and agencies.", ""),
+}
+
+
+def topic_pages():
+    for k, (links, cargs, blurb, disc) in TOPIC_SETUP.items():
+        for t in TP.TOPICS[k]:
+            TP.topic_page(k, t, write, links, cargs, blurb, disc)
+
+
 def og_images():
     """Share images (1200x630) for WhatsApp, LinkedIn and search."""
     from playwright.sync_api import sync_playwright
@@ -813,5 +844,6 @@ if __name__ == "__main__":
     open(os.path.join(OUT, "volta-group", "api", "partner.js"), "w").write(API_PARTNER)
     os.remove(os.path.join(OUT, "volta-group", "api", ".keep"))
     team(); management(); consultancy(); intelligence(); africa()
+    topic_pages()
     og_images()
     print("built")
