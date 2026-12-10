@@ -78,7 +78,7 @@ TOPICS = {
   "desc": "Two-day football assessment camps in Reading and Southampton, run by UEFA-qualified coaches. Strong performers are selected for showcase fixtures against professional academies.",
   "h1": "Football trials in Reading and Southampton",
   "card": "Two-day assessment camps, and how players are selected for showcase fixtures.",
-  "area": [{"@type": "City", "name": "Reading"}, {"@type": "City", "name": "Southampton"}],
+  "area": [{"@type": "City", "name": "Reading"}, {"@type": "City", "name": "Woodley"}, {"@type": "City", "name": "Southampton"}, {"@type": "City", "name": "Romsey"}],
   "lede": "Team Volta runs two-day assessment camps in Reading and Southampton. They are run by UEFA-qualified coaches, every player gets structured feedback, and strong performers are selected for a showcase fixture against a professional academy.",
   "cta": ("See dates and apply", SHOWCASE_APPLY), "cta2": ("Ask a question", "#contact"),
   "body": f"""<section class="sec" id="camps"><div class="wrap"><div class="split">
@@ -86,8 +86,8 @@ TOPICS = {
 <p class="lede">Each camp runs over two days. Coaches watch players in training and games and record fair, structured feedback for every player, whether or not they are selected.</p>
 <p class="mute">Registration is handled at showcasetrials.football. New locations follow demand: tell us your town or postcode and, where interest clusters, we add camps.</p></div>
 <div class="grid g2" style="gap:18px">
-<div class="cell"><h3>Reading</h3><p>Two-day camp. Team Volta is based in Reading.</p><p style="margin-top:10px"><a href="{SHOWCASE_APPLY}?showcase-location=reading">Apply for Reading</a></p></div>
-<div class="cell"><h3>Southampton</h3><p>Two-day camp.</p><p style="margin-top:10px"><a href="{SHOWCASE_APPLY}?showcase-location=southampton">Apply for Southampton</a></p></div>
+<div class="cell"><h3>Reading</h3><p>Two-day camp at <a href="https://www.google.com/maps/search/?api=1&query=Woodford+Park+Leisure+Centre+Woodley+RG5+4LY" rel="noopener">Woodford Park Leisure Centre, Haddon Drive, Woodley, Reading RG5 4LY</a>.</p><p style="margin-top:10px"><a href="{SHOWCASE_APPLY}?showcase-location=reading">Apply for Reading</a></p></div>
+<div class="cell"><h3>Southampton</h3><p>Two-day camp at <a href="https://www.google.com/maps/search/?api=1&query=Ganger+Farm+Sports+Park+Romsey+SO51+0EE" rel="noopener">Ganger Farm Sports Park, Ganger Farm Way, Romsey SO51 0EE</a>.</p><p style="margin-top:10px"><a href="{SHOWCASE_APPLY}?showcase-location=southampton">Apply for Southampton</a></p></div>
 </div></div></div></section>
 <section class="sec dark" id="after"><div class="wrap">
 <div class="head"><h2>What happens after a camp.</h2></div>
@@ -102,7 +102,7 @@ TOPICS = {
 <p class="lede">Team Volta has played 40+ showcase fixtures against professional academies, and players have secured 100+ trials, 25+ scholarship placements and 10+ professional contracts. Recent opposition includes {OPP_TXT}.</p></div>
 </div></section>""",
   "faqs": [
-   ("Where are Team Volta's football trials held?", "Two-day assessment camps run in Reading and Southampton. New locations are added where interest clusters, so tell us your town or postcode."),
+   ("Where are Team Volta's football trials held?", "Two-day assessment camps run at Woodford Park Leisure Centre, Haddon Drive, Woodley, Reading RG5 4LY, and for Southampton at Ganger Farm Sports Park, Ganger Farm Way, Romsey SO51 0EE. New locations are added where interest clusters, so tell us your town or postcode."),
    ("Who runs the assessment camps?", "UEFA-qualified coaches, who record structured feedback for every player."),
    ("What happens if my child is selected?", "Selected players play in a showcase fixture against a professional academy, supported by match analysis, video and a development plan."),
    ("Does a camp guarantee a trial or contract?", "No. We do not promise contracts or trials. Every player gets honest feedback and realistic options."),

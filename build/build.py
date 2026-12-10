@@ -452,8 +452,8 @@ def team():
 <div class="cta"><a class="btn" href="{SHOWCASE_APPLY}">See dates and apply</a></div>
 <p class="mute" style="margin-top:14px">Registration is handled at showcasetrials.football.</p></div>
 <div class="grid g2" style="gap:18px">
-<div class="journey"><div class="path">Southampton</div><div class="who">Two-day camp · <a href="{SHOWCASE_APPLY}?showcase-location=southampton">Apply ↗</a></div></div>
-<div class="journey"><div class="path">Reading</div><div class="who">Two-day camp · <a href="{SHOWCASE_APPLY}?showcase-location=reading">Apply ↗</a></div></div>
+<div class="journey"><div class="path">Southampton</div><div class="who"><a href="https://www.google.com/maps/search/?api=1&query=Ganger+Farm+Sports+Park+Romsey+SO51+0EE" rel="noopener">Ganger Farm Sports Park, Ganger Farm Way, Romsey SO51 0EE</a></div><div class="who">Two-day camp · <a href="{SHOWCASE_APPLY}?showcase-location=southampton">Apply ↗</a></div></div>
+<div class="journey"><div class="path">Reading</div><div class="who"><a href="https://www.google.com/maps/search/?api=1&query=Woodford+Park+Leisure+Centre+Woodley+RG5+4LY" rel="noopener">Woodford Park Leisure Centre, Haddon Drive, Woodley, Reading RG5 4LY</a></div><div class="who">Two-day camp · <a href="{SHOWCASE_APPLY}?showcase-location=reading">Apply ↗</a></div></div>
 <div class="notice" style="grid-column:1/-1"><b>New locations follow demand.</b><p>Tell us your town or postcode in the form below. Where interest clusters, we add camps.</p></div>
 </div></div></div></section>
 <section class="sec alt" id="pathway"><div class="wrap">

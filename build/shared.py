@@ -370,7 +370,7 @@ KNOWS = {
     "volta-consultancy": ["Football club acquisition", "Multi-club ownership", "Football academy development", "Football training camps abroad"],
     "volta-intelligence": ["Football data analysis", "Football scouting reports", "Player performance analysis", "Football recruitment analysis"],
 }
-AREA = {"team-volta": [{"@type": "City", "name": "Reading"}, {"@type": "City", "name": "Southampton"}, {"@type": "Country", "name": "United Kingdom"}]}
+AREA = {"team-volta": [{"@type": "City", "name": "Reading"}, {"@type": "City", "name": "Woodley"}, {"@type": "City", "name": "Southampton"}, {"@type": "City", "name": "Romsey"}, {"@type": "Country", "name": "United Kingdom"}]}
 
 
 def schema_graph(site_key, desc, canon, title):
@@ -391,6 +391,9 @@ def schema_graph(site_key, desc, canon, title):
     }
     if site_key == "team-volta":
         org["sport"] = "Football"
+        org["location"] = [
+            {"@type": "SportsActivityLocation", "name": "Woodford Park Leisure Centre", "address": {"@type": "PostalAddress", "streetAddress": "Haddon Drive", "addressLocality": "Woodley, Reading", "postalCode": "RG5 4LY", "addressCountry": "GB"}},
+            {"@type": "SportsActivityLocation", "name": "Ganger Farm Sports Park", "address": {"@type": "PostalAddress", "streetAddress": "Ganger Farm Way", "addressLocality": "Romsey", "postalCode": "SO51 0EE", "addressCountry": "GB"}}]
     if site_key != "volta-group":
         org["parentOrganization"] = {"@id": SITES["volta-group"]["url"] + "/#organization", "name": "Volta Sports", "url": SITES["volta-group"]["url"] + "/"}
     else:
