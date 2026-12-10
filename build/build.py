@@ -26,6 +26,20 @@ def write(site_key, html, path="index.html", extra=None, protect=None):
         big, small = photo(HERO_IMG[site_key], 2200), photo(HERO_IMG[site_key], 900)
         html = html.replace('<section class="hero">', f'<section class="hero" style="--img:url({big});--img-s:url({small})">', 1)
         html = html.replace('<link rel="preload" href="/fonts/montserrat.woff2"', f'<link rel="preconnect" href="https://images.unsplash.com">\n<link rel="preload" as="image" href="{big}" media="(min-width:761px)" fetchpriority="high">\n<link rel="preload" as="image" href="{small}" media="(max-width:760px)" fetchpriority="high">\n<link rel="preload" href="/fonts/montserrat.woff2"', 1)
+    if path == "index.html" and site_key == "volta-group":
+        cards = ""
+        for kk in ("team-volta", "volta-management", "volta-consultancy", "volta-intelligence"):
+            for t in TP.TOPICS[kk]:
+                cards += f'<a class="cell rel" href="{SITES[kk]["url"]}/{t["slug"]}"><h3>{t["h1"]}</h3><p>{SITES[kk]["name"]}: {t["card"]}</p></a>'
+        html = html.replace('<section class="sec" id="ecosystem">', f'<section class="sec alt" id="popular"><div class="wrap"><div class="head"><h2>Popular pages.</h2></div><div class="grid g3">{cards}</div></div></section>\n<section class="sec" id="ecosystem">', 1)
+    if path == "index.html" and site_key not in NOINDEX_SITES:
+        s_ = SITES[site_key]
+        lines = [f"# {s_['name']}", "", f"> {s_['tag']}. Part of Volta Sports.", "",
+                 f"Contact: athletemanagement@voltasports.com", f"Address: Team Volta Ltd, 46 Cranbury Road, Reading, Berkshire RG30 2XD, United Kingdom", "",
+                 "## Pages", f"- [{s_['name']} home]({s_['url']}/)"]
+        lines += [f"- [{t['h1']}]({s_['url']}/{t['slug']}): {t['desc']}" for t in TP.TOPICS.get(site_key, [])]
+        lines += ["", "## Other Volta sites"] + [f"- [{SITES[o]['name']}]({SITES[o]['url']}/): {SITES[o]['tag']}" for o in ORDER if o != site_key and o not in NOINDEX_SITES]
+        open(os.path.join(d, "llms.txt"), "w").write("\n".join(lines) + "\n")
     if path == "index.html" and TP.TOPICS.get(site_key):
         html = html.replace('<section class="sec" id="ecosystem">', TP.topics_block(site_key) + '<section class="sec" id="ecosystem">', 1)
     open(p, "w").write(html)
