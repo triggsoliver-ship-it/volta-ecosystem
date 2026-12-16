@@ -10,6 +10,7 @@ const T = { apps: 321, starts: 322, minutes: 119, goals: 52, assists: 79, rating
   pass_pct: 1584, tackles: 78, interceptions: 100, duels_won: 106, dribbles: 109, yellow: 84, red: 83, clean_sheets: 194, saves: 57 };
 
 class RateLimited extends Error {}
+let lastSub = null;
 
 async function sm(path, params = {}) {
   const token = process.env.SPORTMONKS_API_TOKEN;
@@ -20,7 +21,9 @@ async function sm(path, params = {}) {
   if (r.status === 429) throw new RateLimited('Sportmonks hourly limit reached');
   if (r.status === 404) return { data: [] };
   if (!r.ok) throw new Error('Sportmonks ' + r.status + ' on ' + path);
-  return r.json();
+  const j = await r.json();
+  if (j && j.subscription) lastSub = j.subscription;
+  return j;
 }
 
 async function all(path, params = {}) {
@@ -57,8 +60,9 @@ async function stepLeagues() {
       on conflict (id) do update set name = excluded.name, country = excluded.country, image = excluded.image,
         sub_type = excluded.sub_type, current_season_id = excluded.current_season_id, season_name = excluded.season_name, updated_at = now()`;
   }
-  await log('leagues', data.length + ' leagues');
-  return { done: true, leagues: data.length };
+  const plans = (lastSub || []).flatMap((x) => (x.plans || []).map((p) => p.plan || p.name)).filter(Boolean);
+  await log('leagues', data.length + ' leagues' + (plans.length ? ' (Sportmonks plan: ' + plans.join(', ') + ')' : ''));
+  return { done: true, leagues: data.length, plans, subscription: lastSub };
 }
 
 async function stepTeams() {
