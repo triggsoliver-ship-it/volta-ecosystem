@@ -76,7 +76,7 @@ export async function searchPlayers(o = {}) {
   }
   const sort = SORTS[o.sort] || (vmax != null ? SORTS.value_desc : SORTS.rating);
   const limit = Math.min(int(o.limit, 100), 300);
-  const text = `select p.id, p.name, p.display_name, p.image, p.dob, extract(year from age(p.dob))::int age, p.nationality, p.nationality_image,
+  const text = `select * from (select distinct on (p.id) p.id, p.name, p.display_name, p.image, p.dob, extract(year from age(p.dob))::int age, p.nationality, p.nationality_image,
       ps.position, coalesce(pm.primary_position, p.detailed_position) detailed_position, coalesce(pm.other_positions, '{}') other_positions,
       coalesce(pm.foot_verified, p.foot) foot, ${posMatch} position_match,
       ps.apps, ps.starts, ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, ps.xg,
@@ -85,16 +85,22 @@ export async function searchPlayers(o = {}) {
       pm.contract_until, pm.availability,
       val.amount_eur value_eur, val.amount value_amount, val.currency value_currency, val.source value_source, val.effective_on value_date,
       exists (select 1 from intel_shortlist s where s.player_id = p.id) shortlisted,
-      count(*) over () total
+      (l.sub_type = 'domestic') domestic
     from intel_player_seasons ps join intel_players p on p.id = ps.player_id
     join intel_leagues l on l.id = ps.league_id left join intel_teams t on t.id = ps.team_id
     left join intel_player_meta pm on pm.player_id = p.id
     left join lateral (select v.amount_eur, v.amount, v.currency, v.source, v.effective_on from intel_valuations v
       where v.player_id = p.id ${srcCond} order by v.effective_on desc, v.created_at desc limit 1) val on true
-    where ${where.join(' and ')} order by ${sort}, p.id limit ${limit}`;
-  const rows = await sql.query(text, params);
-  const total = rows.length ? Number(rows[0].total) : 0;
-  return { rows: rows.map((r) => { delete r.total; return r; }), total, position: pos ? pos.name : group, scope: scopeAll ? 'all' : 'primary',
+    where ${where.join(' and ')} order by p.id, (l.sub_type = 'domestic') desc, ps.minutes desc nulls last) ps
+    order by ${sort.replace(/\bps\.|\bp\.|\bval\./g, '').replace('dob desc', 'dob desc').replace('amount_eur', 'value_eur')}, id limit ${limit}`;
+  const countText = `select count(distinct p.id)::int n from intel_player_seasons ps join intel_players p on p.id = ps.player_id
+    join intel_leagues l on l.id = ps.league_id left join intel_teams t on t.id = ps.team_id left join intel_player_meta pm on pm.player_id = p.id
+    left join lateral (select v.amount_eur from intel_valuations v where v.player_id = p.id ${srcCond} order by v.effective_on desc, v.created_at desc limit 1) val on true
+    where ${where.join(' and ')}`;
+
+  const [rows, cnt] = await Promise.all([sql.query(text, params), sql.query(countText, params)]);
+  const total = cnt[0] ? Number(cnt[0].n) : 0;
+  return { rows: rows.map((r) => { delete r.domestic; return r; }), total, position: pos ? pos.name : group, scope: scopeAll ? 'all' : 'primary',
     value_filter: vmin != null || vmax != null ? { min_eur: vmin, max_eur: vmax, currency: cur, source: src || 'latest from any source', include_unknown: unknownOk } : null };
 }
 

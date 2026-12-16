@@ -112,13 +112,15 @@ export async function GET(request) {
       if (term) { params.push('%' + term + '%'); where.push(`lower(t.name) like $${params.length}`); }
       if (league) { params.push(league); where.push(`l.id = $${params.length}`); }
       if (rel) { params.push(rel); where.push(`coalesce(cm.relationship, 'none') = $${params.length}`); }
-      const rows = await sql.query(`select t.id, t.name, t.image, l.id league_id, l.name league, l.country, cm.relationship, cm.needs, cm.level,
+      const rows = await sql.query(`select * from (select distinct on (t.id) t.id, t.name, t.image, l.id league_id, l.name league, l.country, cm.relationship, cm.needs, cm.level,
+          (l.sub_type = 'domestic') domestic,
           (select count(*)::int from intel_contacts c where c.team_id = t.id) contacts,
           (select max(i.at) from intel_interactions i where i.team_id = t.id) last_contact
         from intel_teams t join intel_team_seasons ts on ts.team_id = t.id
         join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
         left join intel_club_meta cm on cm.team_id = t.id
-        where ${where.join(' and ')} order by (cm.relationship is not null and cm.relationship <> 'none') desc, l.country, l.name, t.name limit 400`, params);
+        where ${where.join(' and ')} order by t.id, (l.sub_type = 'domestic') desc) x
+        order by (relationship is not null and relationship <> 'none') desc, country, league, name limit 400`, params);
       return json(rows);
     }
 
@@ -128,17 +130,17 @@ export async function GET(request) {
       const [team] = await sql`select t.*, l.id league_id, l.name league, l.country, coalesce(l.data_season_name, l.season_name) season
         from intel_teams t left join intel_team_seasons ts on ts.team_id = t.id
         left join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
-        where t.id = ${id} order by l.id nulls last limit 1`;
+        where t.id = ${id} order by (l.sub_type = 'domestic') desc nulls last, l.id nulls last limit 1`;
       if (!team) return json({ error: 'Not found' }, 404);
       const [meta] = await sql`select * from intel_club_meta where team_id = ${id}`;
-      const squad = await sql`select p.id, p.name, p.display_name, p.image, extract(year from age(p.dob))::int age, p.nationality,
+      const squad = await sql`select * from (select distinct on (p.id) p.id, p.name, p.display_name, p.image, extract(year from age(p.dob))::int age, p.nationality,
           coalesce(pm.primary_position, p.detailed_position) detailed_position, coalesce(pm.foot_verified, p.foot) foot,
           (select v.amount_eur from intel_valuations v where v.player_id = p.id order by v.effective_on desc limit 1) value_eur,
           ps.position, ps.apps, ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, pm.contract_until
         from intel_player_seasons ps join intel_players p on p.id = ps.player_id
         join intel_leagues l on l.id = ps.league_id and ps.season_id = coalesce(l.data_season_id, l.current_season_id)
         left join intel_player_meta pm on pm.player_id = p.id
-        where ps.team_id = ${id} order by ps.position, ps.minutes desc nulls last`;
+        where ps.team_id = ${id} order by p.id, (l.sub_type = 'domestic') desc, ps.minutes desc nulls last) x order by position, minutes desc nulls last`;
       const transfers = await sql`select * from intel_transfers where to_team_id = ${id} or from_team_id = ${id} order by date desc limit 60`;
       const contacts = await sql`select * from intel_contacts where team_id = ${id} order by name`;
       const log = await sql`select i.*, c.name contact_name, p.name player_name from intel_interactions i

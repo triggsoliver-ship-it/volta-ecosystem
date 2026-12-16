@@ -141,13 +141,14 @@ async function run(name, a) {
       const id = f.id;
       const [team] = await sql`select t.id, t.name, l.name league, l.country, coalesce(l.data_season_name, l.season_name) season from intel_teams t
         left join intel_team_seasons ts on ts.team_id = t.id left join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
-        where t.id = ${id} order by l.id nulls last limit 1`;
+        where t.id = ${id} order by (l.sub_type = 'domestic') desc nulls last, l.id nulls last limit 1`;
       const [meta] = await sql`select relationship, level, budget_band, needs, typical_profile, notes, updated_at from intel_club_meta where team_id = ${id}`;
-      const squad = await sql`select p.name, extract(year from age(p.dob))::int age, coalesce(pm.primary_position, p.detailed_position) detailed_position, ps.position,
+      const squad = await sql`select * from (select distinct on (p.id) p.name, extract(year from age(p.dob))::int age, coalesce(pm.primary_position, p.detailed_position) detailed_position, ps.position,
           ps.minutes, ps.goals, ps.assists, coalesce(pm.foot_verified, p.foot) foot, pm.contract_until,
           (select v.amount_eur from intel_valuations v where v.player_id = p.id order by v.effective_on desc limit 1) value_eur
         from intel_player_seasons ps join intel_players p on p.id = ps.player_id join intel_leagues l on l.id = ps.league_id and ps.season_id = coalesce(l.data_season_id, l.current_season_id)
-        left join intel_player_meta pm on pm.player_id = p.id where ps.team_id = ${id} order by ps.position, ps.minutes desc nulls last`;
+        left join intel_player_meta pm on pm.player_id = p.id where ps.team_id = ${id} order by p.id, (l.sub_type = 'domestic') desc, ps.minutes desc nulls last) x
+        order by position, minutes desc nulls last`;
       const contacts = await sql`select c.name, c.role, c.email, c.phone, c.last_verified, (select max(i.at) from intel_interactions i where i.contact_id = c.id) last_contact from intel_contacts c where c.team_id = ${id}`;
       const log = await sql`select i.at, i.type, i.summary, i.by, c.name contact, p.name player from intel_interactions i left join intel_contacts c on c.id = i.contact_id
         left join intel_players p on p.id = i.player_id where i.team_id = ${id} order by i.at desc limit 15`;
