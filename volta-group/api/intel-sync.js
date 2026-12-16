@@ -200,6 +200,11 @@ export async function POST(request) {
     if (b.step === 'teams') return json(await stepTeams());
     if (b.step === 'squads') return json(await stepSquads());
     if (b.step === 'transfers') return json(await stepTransfers());
+    if (b.step === 'probe' && typeof b.path === 'string' && /^\/(players|squads|types|teams)\/[\w\/]*$/.test(b.path)) {
+      const params = {};
+      if (typeof b.include === 'string' && /^[\w.;]{0,200}$/.test(b.include)) params.include = b.include;
+      return json(await sm(b.path, params));
+    }
     if (b.step === 'track_many' && Array.isArray(b.ids)) {
       const ids = b.ids.filter(Number.isInteger).slice(0, 500);
       await sql`update intel_leagues set tracked = (id = any(${ids}))`;
