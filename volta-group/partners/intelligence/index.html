@@ -277,12 +277,15 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 </style>
 <section class="sec"><div class="wrap">
 <div class="head"><h2>Volta Intelligence: player database.</h2>
-<p class="lede">Players, clubs and their decision-makers in one place, linked together: search players, see which clubs could suit them, record who we know at each club and every conversation. Data comes from Sportmonks, plus any files we import from Comparisonator.</p></div>
+<p class="lede">Players, clubs and their decision-makers in one place, linked together: search players, see which clubs could suit them, record who we know at each club and every conversation. Data comes from Sportmonks, plus any files we import from Comparisonator.</p><p class="ix-status" id="ix-me" style="margin-top:8px"></p></div>
 <div class="ix-tabs" role="tablist">
 <button role="tab" data-tab="players" aria-selected="true">Players</button>
 <button role="tab" data-tab="clubs" aria-selected="false">Clubs</button>
 <button role="tab" data-tab="contacts" aria-selected="false">Contacts</button>
 <button role="tab" data-tab="briefs" aria-selected="false">Briefs</button>
+<button role="tab" data-tab="agencies" aria-selected="false">Agencies</button>
+<button role="tab" data-tab="opps" aria-selected="false">Opportunities</button>
+<button role="tab" data-tab="outreach" aria-selected="false">Outreach</button>
 <button role="tab" data-tab="shortlist" aria-selected="false">Shortlists</button>
 <button role="tab" data-tab="imports" aria-selected="false">Imported data</button>
 <button role="tab" data-tab="data" aria-selected="false">Data and updates</button>
@@ -353,6 +356,30 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="ix-scroll"><table class="ix"><thead><tr><th>Brief</th><th>Club</th><th>Position</th><th>Foot</th><th class="n">Fee cap</th><th>Deadline</th><th>Source</th><th>Send to</th><th class="n">Players</th></tr></thead><tbody id="ix-brows"></tbody></table></div>
 </div>
 
+<div data-panel="agencies" hidden>
+<div class="ix-row" style="margin-bottom:12px"><label style="flex:1 1 260px">Search<input id="ix-aq" placeholder="Agency or country" style="width:100%"></label><button class="btn" type="button" id="ix-anew">Add an agency</button></div>
+<div class="ix-scroll"><table class="ix"><thead><tr><th>Agency</th><th>Country</th><th class="n">Agents</th><th class="n">Players</th></tr></thead><tbody id="ix-arows"></tbody></table></div>
+</div>
+
+<div data-panel="opps" hidden>
+<div class="ix-row" style="margin-bottom:12px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ix-oopen" checked style="width:auto;margin:0"> Open only</label>
+<span class="mute" style="font-size:14px;align-self:center">One opportunity per client and service. Add them from a club, agency or player profile.</span></div>
+<div class="ix-scroll"><table class="ix"><thead><tr><th>Service</th><th>Client</th><th>Stage</th><th>Buyer</th><th class="n">Quoted</th><th>Next action</th><th>Due</th><th>Owner</th></tr></thead><tbody id="ix-orows"></tbody></table></div>
+</div>
+
+<div data-panel="outreach" hidden>
+<form class="ix-filters" id="ix-obuild" style="grid-template-columns:1.2fr 1.5fr 2fr 0.7fr 1.3fr;align-items:start">
+<label>Service<select name="service" id="ix-oservice"></select></label>
+<label>Territories (hold Ctrl or Cmd for several)<select id="ix-ocountries" multiple size="6"></select></label>
+<label>Leagues (optional)<select id="ix-oleagues" multiple size="6"></select></label>
+<label>Clubs wanted<input type="number" name="target" min="1" max="300" value="30"></label>
+<label>Player being offered (optional)<input id="ix-oplayer" placeholder="Type a player" autocomplete="off"><input type="hidden" id="ix-oplayerid"></label>
+<div style="grid-column:1/-1"><button class="btn" type="submit">Build list</button> <span class="mute" style="font-size:13px">One contact per club, chosen by purpose. Opt-outs are excluded, unverified contacts are held and earlier approaches are flagged.</span></div>
+</form>
+<div id="ix-oresult"></div>
+<h3 style="margin-top:22px">Outreach lists</h3><div id="ix-ocamps"></div>
+</div>
+
 <div data-panel="shortlist" hidden><div class="ix-list" id="ix-short"><p class="mute">Loading…</p></div></div>
 
 <div data-panel="imports" hidden>
@@ -373,6 +400,12 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="notice" id="ix-token" hidden><b>Sportmonks is not connected yet.</b><p>Add the API token on Vercel (project volta-group, Settings, Environment Variables, name SPORTMONKS_API_TOKEN), then redeploy. "Update data" will then work.</p></div>
 <div class="ix-row"><button class="btn" id="ix-sync" type="button">Update data</button><span class="ix-status" id="ix-syncmsg"></span></div>
 <p class="mute" style="font-size:14px">Leagues, clubs and transfers refresh weekly, squads and player stats daily. A full first load takes a while because Sportmonks allows a set number of requests an hour. If it stops at the limit, press the button again later and it carries on from where it stopped.</p>
+<div id="ix-staffbox" hidden><h3 style="margin-top:24px">Staff access</h3><p class="mute" style="font-size:14px">Each person gets their own access code. The code signs them in, sets what they can see, records their name against what they save, and works as their Claude connector address. Add yourself first as Admin: once anyone is added, everyone needs a code.</p>
+<div id="ix-staff" class="ix-scroll"></div>
+<form class="ix-row" id="ix-sform" style="margin-top:10px"><label>Name<input name="name" required maxlength="80"></label><label>Email<input name="email" type="email" maxlength="160"></label>
+<label>Access<select name="role"><option value="staff">Staff</option><option value="admin">Admin</option><option value="analyst">Analyst</option><option value="viewer">Viewer</option></select></label><button class="btn" type="submit">Add and create code</button></form>
+<p id="ix-scode" style="margin-top:10px"></p>
+<p class="mute" style="font-size:13px">Admin: everything. Staff: everything except staff access. Analyst: players, clubs, snapshots and reports, without contact details, fees or deal terms. Viewer: read only, also without communication logs.</p></div>
 <h3 style="margin-top:24px">Snapshots older than 30 days</h3><div id="ix-stale" class="ix-log"></div>
 <h3 style="margin-top:24px">Exchange rates</h3><p class="mute" style="font-size:14px">Used to compare values and fee caps in different currencies. Each rate keeps its date.</p><div id="ix-fx"></div>
 <form class="ix-row" id="ix-fxf"><label>Currency<select name="currency"><option>GBP</option><option>USD</option></select></label><label>Euros per unit<input name="eur_per_unit" type="number" step="0.0001" min="0" required style="width:110px"></label><label>Rate date<input type="date" name="rate_date"></label><label>Source<input name="source" maxlength="120" placeholder="e.g. ECB reference rate"></label><button class="btn ghost" type="submit">Save rate</button></form>
@@ -387,6 +420,11 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 </div>
 </div></section>
 
+<div id="ix-login" hidden style="position:fixed;inset:0;background:rgba(10,10,10,.6);z-index:80;display:grid;place-items:center;padding:16px">
+<form id="ix-lform" style="background:#fff;border:2px solid var(--ink);border-radius:8px;padding:26px;max-width:420px;width:100%">
+<h3 style="margin-top:0">Sign in to the player database</h3><p class="mute" style="font-size:14px">Enter your personal access code. Ask an admin for one if you don't have it.</p>
+<input id="ix-lcode" autocomplete="one-time-code" placeholder="XXXXX-XXXXX-XXXXX" style="width:100%;padding:10px;font:inherit;text-transform:uppercase" required>
+<p id="ix-lmsg" style="color:#a33;font-size:14px;min-height:1em"></p><button class="btn" type="submit">Sign in</button></form></div>
 <aside class="ix-drawer" id="ix-dr" aria-label="Player profile"><button class="x" type="button" aria-label="Close" id="ix-close">×</button><div id="ix-dbody"></div></aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -396,7 +434,7 @@ var $=function(s,e){return (e||document).querySelector(s)},$$=function(s,e){retu
 function esc(s){return (s==null?'':String(s)).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function num(v,d){return v==null||v===''?'–':(d?Number(v).toFixed(d):Number(v).toLocaleString('en-GB'));}
 function api(u,body){return fetch(u,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{credentials:'same-origin'})
- .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j;});});}
+ .then(function(r){return r.json().then(function(j){if(r.status===401&&j&&j.login&&typeof showLogin==='function')showLogin();if(!r.ok)throw j;return j;});});}
 var me='';try{me=localStorage.getItem('ix-me')||'';}catch(e){}
 var rows=[],cmp=[],meta=null;
 
@@ -404,7 +442,7 @@ var rows=[],cmp=[],meta=null;
 $$('.ix-tabs button').forEach(function(b){b.onclick=function(){
  $$('.ix-tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b);});
  $$('[data-panel]').forEach(function(p){p.hidden=p.dataset.panel!==b.dataset.tab;});
- if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='clubs')loadClubs(); if(b.dataset.tab==='contacts')loadContacts(); if(b.dataset.tab==='briefs')loadBriefs(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
+ if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='clubs')loadClubs(); if(b.dataset.tab==='contacts')loadContacts(); if(b.dataset.tab==='briefs')loadBriefs(); if(b.dataset.tab==='agencies')loadAgencies(); if(b.dataset.tab==='opps')loadOpps(); if(b.dataset.tab==='outreach')loadOutreachForm(); if(b.dataset.tab==='data')loadStaff(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
 };});
 
 // Search
@@ -533,7 +571,7 @@ $('#ix-up').onclick=function(){
 };
 
 // Data and updates
-function loadMeta(){return api('/api/intel?view=meta').then(function(j){meta=j;
+function loadMeta(){return api('/api/intel?view=meta').then(function(j){meta=j;window.__meta=j;
  var c=j.counts;$('#ix-counts').innerHTML=[['Players',c.players],['Clubs',c.teams],['Leagues tracked',c.leagues],['On shortlists',c.shortlisted]].map(function(x){return '<div><b>'+num(x[1])+'</b><span>'+x[0]+'</span></div>';}).join('');
  $('#ix-token').hidden=j.token;
  $('#ix-lg').innerHTML=j.leagues.length?j.leagues.map(function(l){return '<label><input type="checkbox" data-l="'+l.id+'"'+(l.tracked?' checked':'')+'> '+esc(l.name)+' <span class="mute">'+esc(l.country||'')+(l.teams?' · '+l.synced+'/'+l.teams+' clubs':'')+'</span></label>';}).join(''):'<p class="mute">Leagues appear after the first update.</p>';
@@ -566,11 +604,13 @@ function money(v){return v==null?'–':'€'+Number(v).toLocaleString('en-GB');}
 function d(v){return v?String(v).slice(0,10):'';}
 function entries(log){return log.length?log.map(function(i){return '<div class="ix-entry"><b>'+esc(i.type||'Note')+'</b> · '+esc(d(i.at))+(i.by?' · '+esc(i.by):'')
  +(i.contact_name?' · with <a href="#" data-contact="'+i.contact_id+'">'+esc(i.contact_name)+'</a>':'')+(i.team_name?' · <a href="#" data-club="'+i.team_id+'">'+esc(i.team_name)+'</a>':'')
- +(i.player_name?' · about <a href="#" data-player="'+i.player_id+'">'+esc(i.player_name)+'</a>':'')+'<br>'+esc(i.summary)+'</div>';}).join(''):'<p class="mute" style="font-size:14px">Nothing logged yet.</p>';}
+ +(i.player_name?' · about <a href="#" data-player="'+i.player_id+'">'+esc(i.player_name)+'</a>':'')+'<br>'+esc(i.summary)+(i.next_action?'<br><b>Next:</b> '+esc(i.next_action)+(i.due_on?' by '+esc(d(i.due_on)):'')+(i.owner?' ('+esc(i.owner)+')':''):'')+'</div>';}).join(''):'<p class="mute" style="font-size:14px">Nothing logged yet.</p>';}
 function logForm(extra){return '<form class="ix-form ix-logf" style="margin-top:10px">'+(extra||'')+'<label>Date<input type="date" name="at" value="'+today()+'"></label><label>Type<select name="type">'+opt(TYPES,'Call')+'</select></label>'
- +'<label class="w">What was said or agreed<textarea name="summary" rows="2" maxlength="4000" required></textarea></label><label>Your name<input name="by" value="'+esc(me)+'" maxlength="60"></label><div style="align-self:end"><button class="btn" type="submit">Add to log</button></div></form>';}
+ +'<label class="w">What was said or agreed<textarea name="summary" rows="2" maxlength="4000" required></textarea></label>'
+ +'<label>Next action (optional)<input name="next_action" maxlength="300"></label><label>Due<input type="date" name="due_on"></label>'
+ +'<label>Your name<input name="by" value="'+esc(me)+'" maxlength="60"></label><div style="align-self:end"><button class="btn" type="submit">Add to log</button></div></form>';}
 function bindLog(form,base,after){if(!form)return;form.onsubmit=function(e){e.preventDefault();var f=e.target,b=f.querySelector('button');me=f.by.value;try{localStorage.setItem('ix-me',me);}catch(_){}
- var body=Object.assign({action:'interaction_add',at:f.at.value,type:f.type.value,summary:f.summary.value,by:me},base);if(f.contact_id)body.contact_id=f.contact_id.value;
+ var body=Object.assign({action:'interaction_add',at:f.at.value,type:f.type.value,summary:f.summary.value,by:me,next_action:f.next_action.value,due_on:f.due_on.value},base);if(f.contact_id)body.contact_id=f.contact_id.value;if(f.service)body.service=f.service.value;
  b.textContent='Saving…';api('/api/intel',body).then(after).catch(function(){b.textContent='Not saved, retry';});};}
 // Team picker: type a club name, choose from the database.
 function teamPicker(input,onPick){var box=document.createElement('ul');box.hidden=true;input.parentNode.classList.add('ix-pick');input.parentNode.appendChild(box);var t;
@@ -597,6 +637,8 @@ function voltaPlayer(j){var m=j.meta||{},cur=(j.seasons.find(function(x){return 
  +'<label style="display:block;margin-top:6px">Add a target club<input id="ix-tcadd" placeholder="Type a club name" autocomplete="off"></label></div>'
  +'<div class="w"><button class="btn" type="submit">Save Volta details</button>'+(m.updated_at?' <span class="mute" style="font-size:13px">Last saved '+esc(d(m.updated_at))+(m.updated_by?' by '+esc(m.updated_by):'')+'</span>':'')+'</div></form>';
  h+=playerExtras(j);
+ h+=repSection(j);
+ h+=oppSection(j.opportunities,{player_id:j.player.id});
  h+='<h4 style="margin-top:18px">Possible squad gaps (inferred, verify before approaching)</h4><p class="mute" style="font-size:13px">These are not confirmed needs. Clubs that told us they need this position come first, then clubs we already work with, then clubs in the same league and country with the fewest '+esc(cur.position?cur.position.toLowerCase()+'s':'players')+' used.</p>'
  +((j.suggested||[]).length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Club</th><th>League</th><th class="n">'+esc(cur.position||'')+'s used</th><th>Needs</th><th class="n">Contacts</th></tr></thead><tbody>'
  +j.suggested.map(function(c){return '<tr data-club="'+c.id+'"><td><a href="#" data-club="'+c.id+'">'+esc(c.name)+'</a>'+(c.relationship&&c.relationship!=='none'?' <span class="ix-star">★</span>':'')+'</td><td>'+esc(c.league)+'<small style="display:block;color:var(--ink-2)">'+esc(c.country||'')+'</small></td><td class="n">'+c.players+'</td><td>'+esc(c.needs||'')+'</td><td class="n">'+c.contacts+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute">No suggestions yet.</p>');
@@ -612,7 +654,9 @@ function wirePlayer(j){var p=j.player,f=$('#ix-pm');if(!f)return;
   ['contract_until','availability','agent_name','agent_email','agent_phone','suitability','notes','primary_position','foot_verified','comparisonator_id'].forEach(function(k){body[k]=f[k].value;});
   api('/api/intel',body).then(function(){b.textContent='Saved';setTimeout(function(){b.textContent='Save Volta details';},1500);}).catch(function(){b.textContent='Not saved, retry';});};
  bindLog($('#ix-dbody .ix-logf'),{player_id:p.id},function(){openPlayer(p.id);});
- wirePlayerExtras(j);}
+ wirePlayerExtras(j);
+ wireRep(j);
+ wireOpp({player_id:p.id},function(){openPlayer(p.id);});}
 
 // Clubs list
 var ct;function loadClubs(){clearTimeout(ct);ct=setTimeout(function(){var f=new FormData($('#ix-cf')),q=new URLSearchParams({view:'clubs'});f.forEach(function(v,k){if(v!=='')q.set(k,v);});
@@ -645,6 +689,7 @@ function openClub(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';
    +'<small>'+[c.email?'<a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>':'',c.phone?esc(c.phone):'',c.linkedin?'<a href="'+esc(c.linkedin)+'" target="_blank" rel="noopener">LinkedIn</a>':'',c.last_verified?'verified '+esc(d(c.last_verified)):'not verified'].filter(Boolean).join(' · ')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No decision-makers recorded yet.</p>')
    +'<button class="btn ghost" type="button" id="ix-cadd">Add a decision-maker</button>';
   h+='<h4 style="margin-top:18px">Players Volta is putting forward</h4>'+(j.pushing.length?j.pushing.map(function(p){return '<span class="ix-chip"><a href="#" data-player="'+p.id+'">'+esc(p.display_name||p.name)+'</a>'+(p.availability?' <span class="mute">'+esc(p.availability)+'</span>':'')+'</span>';}).join(''):'<p class="mute" style="font-size:14px">None yet. Add this club as a target on a player\'s profile.</p>');
+  h+=oppSection(j.opportunities,{team_id:t.id});
   h+='<h4 style="margin-top:18px">Communication history</h4>'+entries(j.log)+logForm(j.contacts.length?'<label class="w">With<select name="contact_id"><option value="">Club in general</option>'+j.contacts.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+(c.role?' ('+esc(c.role)+')':'')+'</option>';}).join('')+'</select></label>':'');
   h+='<h4 style="margin-top:18px">Squad</h4><div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Player</th><th>Position</th><th class="n">Age</th><th class="n">Mins</th><th class="n">G</th><th class="n">A</th><th>Contract</th></tr></thead><tbody>'
    +j.squad.map(function(p){return '<tr><td><a href="#" data-player="'+p.id+'">'+esc(p.display_name||p.name)+'</a></td><td>'+esc(p.detailed_position||p.position||'')+'</td><td class="n">'+num(p.age)+'</td><td class="n">'+num(p.minutes)+'</td><td class="n">'+num(p.goals)+'</td><td class="n">'+num(p.assists)+'</td><td>'+esc(d(p.contract_until))+'</td></tr>';}).join('')+'</tbody></table></div>';
@@ -656,6 +701,7 @@ function openClub(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';
    api('/api/intel',body).then(function(){b.textContent='Saved';setTimeout(function(){b.textContent='Save club details';},1500);}).catch(function(){b.textContent='Not saved, retry';});};
   $('#ix-cadd').onclick=function(){contactForm({team_id:t.id,team:t.name});};
   wireClubBriefs(j);
+  wireOpp({team_id:t.id},function(){openClub(t.id);});
   bindLog($('#ix-dbody .ix-logf'),{team_id:t.id},function(){openClub(t.id);});
  }).catch(function(){$('#ix-dbody').innerHTML='<p>This club could not load.</p>';});}
 
@@ -669,14 +715,20 @@ $('#ix-krows').addEventListener('click',function(e){var tr=e.target.closest('tr'
 $('#ix-knew').onclick=function(){contactForm({});};
 function openContact(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';$('#ix-dr').classList.add('open');
  api('/api/intel?view=contact&id='+id).then(function(j){contactForm(j.contact,j.log);}).catch(function(){$('#ix-dbody').innerHTML='<p>This contact could not load.</p>';});}
-function contactForm(c,log){$('#ix-dr').classList.add('open');var isNew=!c.id;
- var h='<h3 style="margin-top:0">'+(isNew?'New decision-maker':esc(c.name))+'</h3>'+(c.team_id&&!isNew?'<p class="mute" style="margin-top:0"><a href="#" data-club="'+c.team_id+'">'+esc(c.team||'')+'</a></p>':'')
+function contactForm(c,log){if(!window.__agencies){api('/api/intel?view=agencies').then(function(r){window.__agencies=r;contactForm(c,log);});return;}$('#ix-dr').classList.add('open');var isNew=!c.id;
+ var h='<h3 style="margin-top:0">'+(isNew?'New decision-maker':esc(c.name))+'</h3>'+(c.team_id&&!isNew?'<p class="mute" style="margin-top:0"><a href="#" data-club="'+c.team_id+'">'+esc(c.team||'')+'</a></p>':'')+(c.agency_id&&!isNew?'<p class="mute" style="margin-top:0"><a href="#" data-agency="'+c.agency_id+'">'+esc(c.agency||'Agency')+'</a></p>':'')+(c.opt_out?'<p class="ix-stale">Opted out of contact'+(c.opt_out_note?': '+esc(c.opt_out_note):'')+'</p>':'')
  +'<form class="ix-form" id="ix-kf"><label>Full name<input name="name" maxlength="120" required value="'+esc(c.name||'')+'"></label>'
  +'<label>Job title<input name="role" maxlength="120" list="ix-roles" value="'+esc(c.role||'')+'"></label>'
  +'<label class="w">Club<input id="ix-kteam" autocomplete="off" placeholder="Type a club name" value="'+esc(c.team||c.club_name||'')+'"><input type="hidden" name="team_id" value="'+(c.team_id||'')+'"></label>'
  +'<label>Email<input type="email" name="email" maxlength="160" value="'+esc(c.email||'')+'"></label><label>Phone / WhatsApp<input name="phone" maxlength="60" value="'+esc(c.phone||'')+'"></label>'
  +'<label>LinkedIn profile<input type="url" name="linkedin" maxlength="300" placeholder="https://www.linkedin.com/in/…" value="'+esc(c.linkedin||'')+'"></label>'
  +'<label>Last verified<input type="date" name="last_verified" value="'+d(c.last_verified)+'"></label>'
+ +'<label>Type<select name="kind">'+opt(['club','agent','other'],c.kind||'club',{club:'Club staff',agent:'Agent',other:'Other'})+'</select></label>'
+ +'<label>Agency (agents)<select name="agency_id"><option value="">–</option>'+(window.__agencies||[]).map(function(a){return '<option value="'+a.id+'"'+(a.id===c.agency_id?' selected':'')+'>'+esc(a.name)+'</option>';}).join('')+'</select></label>'
+ +'<label>Preferred channel<select name="preferred_channel">'+opt(['','Email','Call','WhatsApp','Introduction'],c.preferred_channel)+'</select></label>'
+ +'<label>Opted out of contact<select name="opt_out"><option value="false">No</option><option value="true"'+(c.opt_out?' selected':'')+'>Yes</option></select></label>'
+ +'<label class="w">Opt-out details<input name="opt_out_note" maxlength="500" value="'+esc(c.opt_out_note||'')+'"></label>'
+ +'<div class="w"><b style="font-size:13px">Decision role</b><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">'+['Receives profiles','Evaluates','Recommends','Buys','Approves spend','Uses reports'].map(function(x){return '<label style="font-weight:400;display:flex;gap:5px;align-items:center"><input type="checkbox" name="dr" value="'+x+'" style="width:auto;margin:0"'+((c.decision_roles||[]).indexOf(x)>-1?' checked':'')+'>'+x+'</label>';}).join('')+'</div></div>'
  +'<label class="w">Notes<textarea name="notes" rows="2" maxlength="4000">'+esc(c.notes||'')+'</textarea></label>'
  +'<div class="w"><button class="btn" type="submit">'+(isNew?'Add contact':'Save contact')+'</button>'+(isNew?'':' <button class="btn ghost" type="button" id="ix-kdel">Delete</button>')+'</div></form>'
  +'<datalist id="ix-roles"><option>Sporting Director<option>Technical Director<option>Director of Football<option>Head of Recruitment<option>Chief Scout<option>Scout<option>First-team Manager<option>Head Coach<option>Academy Manager<option>Chief Executive<option>Owner<option>Chairman</datalist>';
@@ -685,7 +737,7 @@ function contactForm(c,log){$('#ix-dr').classList.add('open');var isNew=!c.id;
  var f=$('#ix-kf');teamPicker($('#ix-kteam'),function(t){$('#ix-kteam').value=t.name;f.team_id.value=t.id;});
  $('#ix-kteam').addEventListener('input',function(){f.team_id.value='';});
  f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('button[type=submit]');b.textContent='Saving…';
-  var body={action:'contact_save',id:c.id,club_name:$('#ix-kteam').value};['name','role','team_id','email','phone','linkedin','notes','last_verified'].forEach(function(k){body[k]=f[k].value;});
+  var body={action:'contact_save',id:c.id,club_name:$('#ix-kteam').value,decision_roles:$$('#ix-kf input[name=dr]:checked').map(function(x){return x.value;})};['name','role','team_id','email','phone','linkedin','notes','last_verified','kind','agency_id','preferred_channel','opt_out','opt_out_note'].forEach(function(k){body[k]=f[k].value;});
   api('/api/intel',body).then(function(r){loadContacts();openContact(r.id);}).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};
  if(!isNew){$('#ix-kdel').onclick=function(){if(!confirm('Delete '+c.name+' and their communication history?'))return;api('/api/intel',{action:'contact_delete',id:c.id}).then(function(){loadContacts();$('#ix-dr').classList.remove('open');});};
   bindLog($('#ix-dbody .ix-logf'),{contact_id:c.id,team_id:c.team_id},function(){openContact(c.id);});}}
@@ -818,6 +870,139 @@ function loadBriefs(){api('/api/intel?view=briefs&status='+($('#ix-bstatus').val
  $('#ix-brows').innerHTML=r.length?r.map(function(b){return '<tr data-brief="'+b.id+'"><td><b>'+esc(b.title||b.position)+'</b></td><td>'+esc(b.team)+'</td><td>'+esc(b.position)+'</td><td>'+esc(b.foot||'')+'</td><td class="n">'+(b.fee_cap!=null?amt(b.fee_cap,b.fee_currency):'–')+'</td><td>'+esc(d(b.deadline))+'</td><td>'+esc(b.source)+'</td><td>'+esc(b.contact_name||'')+'</td><td class="n">'+b.candidates+'</td></tr>';}).join('')
   :'<tr><td colspan="9">No briefs. Record one from a club profile.</td></tr>';});}
 
+// ---- Staff sign-in, agencies, representation, opportunities and outreach ----
+var ME={role:'admin',name:null,setup:true};
+function showLogin(msg){var o=$('#ix-login');if(!o.hidden&&!msg)return;o.hidden=false;$('#ix-lmsg').textContent=msg||'';setTimeout(function(){$('#ix-lcode').focus();},50);}
+$('#ix-lform').onsubmit=function(e){e.preventDefault();var b=e.target.querySelector('button');b.textContent='Checking…';
+ fetch('/api/intel',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',code:$('#ix-lcode').value})})
+ .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j;});}).then(function(){location.reload();}).catch(function(j){b.textContent='Sign in';$('#ix-lmsg').textContent=(j&&j.error)||'That code did not work.';});};
+function loadMe(){return fetch('/api/intel?view=me',{credentials:'same-origin'}).then(function(r){if(r.status===401){showLogin();throw new Error('login');}return r.json();}).then(function(j){ME=j;
+ var bar=$('#ix-me');bar.innerHTML=(j.setup?'<b>Set-up mode:</b> anyone with the partner password has full access until you add staff in Data and updates.':'Signed in as <b>'+esc(j.name)+'</b> ('+esc(j.role)+') · <a href="#" id="ix-out">Sign out</a>');
+ var o=$('#ix-out');if(o)o.onclick=function(e){e.preventDefault();api('/api/intel',{action:'logout'}).then(function(){location.reload();});};
+ document.body.dataset.role=j.role;if(j.role==='admin')$('#ix-staffbox').hidden=false;if(j.role==='analyst'||j.role==='viewer')$('#ix-sync').hidden=true;
+ if(j.name&&!me){me=j.name;}return j;});}
+
+// Staff admin
+function loadStaff(){if(ME.role!=='admin')return;api('/api/intel?view=staff').then(function(r){
+ $('#ix-staff').innerHTML=r.length?'<table class="ix" style="min-width:0"><thead><tr><th>Name</th><th>Role</th><th>Active</th><th>Last seen</th><th></th></tr></thead><tbody>'+r.map(function(s){
+  return '<tr data-sid="'+s.id+'"><td>'+esc(s.name)+(s.email?'<small class="mute" style="display:block">'+esc(s.email)+'</small>':'')+'</td><td><select class="ix-srole">'+opt(Object.keys(ME.roles||{}),s.role)+'</select></td><td><input type="checkbox" class="ix-sact" style="width:auto"'+(s.active?' checked':'')+'></td><td>'+esc(s.last_seen?String(s.last_seen).slice(0,16).replace('T',' '):'never')+'</td><td><button class="btn ghost ix-sreset" type="button">New code</button></td></tr>';}).join('')+'</tbody></table>':'<p class="mute" style="font-size:14px">No staff yet. Add yourself first as Admin.</p>';}).catch(function(){});}
+$('#ix-sform').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'staff_add',name:f.name.value,email:f.email.value,role:f.role.value}).then(function(r){
+ $('#ix-scode').innerHTML='Access code for <b>'+esc(f.name.value)+'</b>: <code style="font-size:18px">'+esc(r.code)+'</code><br><span class="mute">Shown once. They enter it on the sign-in screen. It also works as their Claude connector address: https://voltasports.co.uk/mcp/'+esc(r.code)+'</span>';if(ME.setup){showLogin('Staff access is now switched on. Copy your code: '+r.code+' and sign in with it.');$('#ix-lcode').value=r.code;}f.reset();loadStaff();})
+ .catch(function(j){$('#ix-scode').textContent=(j&&j.error)||'Not saved';});};
+$('#ix-staff').addEventListener('change',function(e){var tr=e.target.closest('tr');if(!tr)return;api('/api/intel',{action:'staff_update',id:tr.dataset.sid,role:tr.querySelector('.ix-srole').value,active:tr.querySelector('.ix-sact').checked}).then(loadStaff);});
+$('#ix-staff').addEventListener('click',function(e){if(!e.target.classList.contains('ix-sreset'))return;var tr=e.target.closest('tr');api('/api/intel',{action:'staff_reset',id:tr.dataset.sid}).then(function(r){$('#ix-scode').innerHTML='New code: <code style="font-size:18px">'+esc(r.code)+'</code> <span class="mute">(the old one no longer works)</span>';});});
+
+// Agencies
+function loadAgencies(){api('/api/intel?view=agencies&q='+encodeURIComponent($('#ix-aq').value||'')).then(function(r){
+ $('#ix-arows').innerHTML=r.length?r.map(function(a){return '<tr data-agency="'+a.id+'"><td><b>'+esc(a.name)+'</b></td><td>'+esc(a.country||'')+'</td><td class="n">'+a.agents+'</td><td class="n">'+a.players+'</td></tr>';}).join(''):'<tr><td colspan="4">No agencies yet.</td></tr>';});}
+$('#ix-aq').addEventListener('input',function(){clearTimeout(window.__at);window.__at=setTimeout(loadAgencies,250);});
+$('#ix-anew').onclick=function(){agencyForm({});};
+function agencyForm(a){$('#ix-dr').classList.add('open');$('#ix-dbody').innerHTML='<h3 style="margin-top:0">'+(a.id?'Edit agency':'New agency')+'</h3><form class="ix-form" id="ix-af"><label>Name<input name="name" required maxlength="160" value="'+esc(a.name||'')+'"></label><label>Country<input name="country" maxlength="80" value="'+esc(a.country||'')+'"></label><label class="w">Website<input name="website" type="url" maxlength="300" value="'+esc(a.website||'')+'"></label><label class="w">Notes<textarea name="notes" rows="2">'+esc(a.notes||'')+'</textarea></label><div class="w"><button class="btn" type="submit">Save agency</button></div></form>';
+ $('#ix-af').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'agency_save',id:a.id,name:f.name.value,country:f.country.value,website:f.website.value,notes:f.notes.value}).then(function(r){loadAgencies();openAgency(r.id);});};}
+function openAgency(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';$('#ix-dr').classList.add('open');
+ api('/api/intel?view=agency&id='+id).then(function(j){var a=j.agency,h='<h3 style="margin:0">'+esc(a.name)+'</h3><p class="mute">'+esc([a.country,a.website].filter(Boolean).join(' · '))+'</p>'+(a.notes?'<p style="font-size:14px">'+esc(a.notes)+'</p>':'')+'<a href="#" id="ix-aedit">Edit agency</a>';
+  h+='<h4 style="margin-top:16px">Agents</h4>'+(j.agents.length?j.agents.map(function(c){return '<div class="ix-entry"><a href="#" data-contact="'+c.id+'"><b>'+esc(c.name)+'</b></a> · '+esc(c.role||'Agent')+'<small>'+[c.email,c.phone,c.last_contact?'last contact '+d(c.last_contact):''].filter(Boolean).map(esc).join(' · ')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No agents linked. Add a contact, set type Agent and choose this agency.</p>')+'<button class="btn ghost" type="button" id="ix-aagent">Add an agent</button>';
+  var mk={};j.players.forEach(function(p){var k=(p.league||'Unknown')+(p.country?' ('+p.country+')':'');mk[k]=(mk[k]||0)+1;});
+  h+='<h4 style="margin-top:16px">Players represented ('+j.players.length+')</h4>'+(Object.keys(mk).length?'<p style="font-size:13px" class="mute">Markets: '+Object.keys(mk).map(function(k){return esc(k)+' '+mk[k];}).join(' · ')+'</p>':'')
+   +(j.players.length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Player</th><th>Club</th><th>Position</th><th class="n">Age</th><th class="n">Mins</th><th>Agent</th><th>Verified</th></tr></thead><tbody>'+j.players.map(function(p){return '<tr><td><a href="#" data-player="'+p.id+'">'+esc(p.display_name||p.name)+'</a></td><td>'+(p.team_id?'<a href="#" data-club="'+p.team_id+'">'+esc(p.team)+'</a>':'')+'</td><td>'+esc(p.detailed_position||p.position||'')+'</td><td class="n">'+num(p.age)+'</td><td class="n">'+num(p.minutes)+'</td><td>'+esc(p.agent||'')+'</td><td>'+esc(d(p.verified_on))+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute" style="font-size:14px">None recorded. Add representation on a player\'s profile.</p>');
+  h+=oppSection(j.opportunities,{agency_id:a.id});
+  h+='<h4 style="margin-top:16px">Communication</h4>'+entries(j.log||[])+logForm('<label class="w">Service (optional)<select name="service"><option value="">–</option>'+opt((window.__services||[]).map(function(s){return s.name;}),'')+'</select></label>');
+  $('#ix-dbody').innerHTML=h;$('#ix-aedit').onclick=function(e){e.preventDefault();agencyForm(a);};$('#ix-aagent').onclick=function(){contactForm({kind:'agent',agency_id:a.id,agency:a.name});};
+  wireOpp({agency_id:a.id},function(){openAgency(a.id);});bindLog($('#ix-dbody .ix-logf'),{agency_id:a.id},function(){openAgency(a.id);});
+ }).catch(function(){$('#ix-dbody').innerHTML='<p>This agency could not load.</p>';});}
+document.addEventListener('click',function(e){var a=e.target.closest('[data-agency]');if(!a)return;e.preventDefault();openAgency(a.dataset.agency);});
+
+// Representation on a player
+function repSection(j){var r=j.representation||[];
+ return '<h3 style="margin-top:22px">Representation</h3>'+(r.length?r.map(function(x){return '<div class="ix-entry" style="border-color:'+(x.end_on&&x.end_on<today()?'#999':'#1a7f37')+'">'+(x.agent?'<a href="#" data-contact="'+x.agent_id+'"><b>'+esc(x.agent)+'</b></a>':'')+(x.agency?' · <a href="#" data-agency="'+x.agency_id+'">'+esc(x.agency)+'</a>':'')
+  +'<small>'+[x.scope,x.start_on?'from '+d(x.start_on):'',x.end_on?'to '+d(x.end_on):'current',x.verified_on?'verified '+d(x.verified_on):'not verified'].filter(Boolean).map(esc).join(' · ')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">Representation unknown.</p>')
+ +'<details><summary style="cursor:pointer;font-weight:600">Record representation</summary><form class="ix-form" id="ix-repf" style="margin-top:8px"><label class="w">Agent<input id="ix-repag" placeholder="Type an agent\'s name" autocomplete="off"><input type="hidden" name="agent_id"></label>'
+ +'<label>Scope<input name="scope" maxlength="200" placeholder="e.g. Worldwide, exclusive"></label><label>Verified on<input type="date" name="verified_on"></label><label>From<input type="date" name="start_on"></label><label>To<input type="date" name="end_on"></label>'
+ +'<div class="w"><button class="btn" type="submit">Save representation</button></div></form></details>';}
+function agentPicker(input,hidden){var box=document.createElement('ul');box.hidden=true;input.parentNode.classList.add('ix-pick');input.parentNode.appendChild(box);var t;
+ input.addEventListener('input',function(){hidden.value='';clearTimeout(t);var v=input.value;if(v.length<2){box.hidden=true;return;}t=setTimeout(function(){api('/api/intel?view=contacts&q='+encodeURIComponent(v)).then(function(r){
+  r=r.filter(function(c){return c.kind==='agent';});box.innerHTML=r.map(function(c){return '<li data-id="'+c.id+'" data-name="'+esc(c.name)+'">'+esc(c.name)+' <span class="mute">'+esc(c.agency||'')+'</span></li>';}).join('')||'<li class="mute">No agent found. Add them in Contacts with type Agent.</li>';box.hidden=false;});},250);});
+ box.addEventListener('mousedown',function(e){var li=e.target.closest('li[data-id]');if(!li)return;e.preventDefault();box.hidden=true;input.value=li.dataset.name;hidden.value=li.dataset.id;});
+ input.addEventListener('blur',function(){setTimeout(function(){box.hidden=true;},150);});}
+function wireRep(j){var f=$('#ix-repf');if(!f)return;agentPicker($('#ix-repag'),f.agent_id);
+ f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('button');b.textContent='Saving…';api('/api/intel',{action:'representation_save',player_id:j.player.id,agent_id:f.agent_id.value,scope:f.scope.value,verified_on:f.verified_on.value,start_on:f.start_on.value,end_on:f.end_on.value})
+  .then(function(){openPlayer(j.player.id);}).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};}
+
+// Opportunities
+var STG=['enquiry','qualified','proposal','negotiation','won','lost'];
+function oppSection(list,link){list=list||[];
+ return '<h4 style="margin-top:16px">Service opportunities</h4>'+(list.length?list.map(function(o){return '<div class="ix-entry" style="border-color:'+(o.stage==='won'?'#1a7f37':o.stage==='lost'?'#999':'#B8860B')+'"><b>'+esc(o.service)+'</b>'+(o.title?' · '+esc(o.title):'')+' · <span class="ix-tag">'+esc(o.stage)+'</span>'+(o.quoted_price!=null?' · '+esc(o.currency)+' '+Number(o.quoted_price).toLocaleString('en-GB')+(o.frequency?' '+esc(o.frequency):''):'')
+  +'<small>'+[o.buyer?'buyer '+o.buyer:'',o.user_name?'user '+o.user_name:'',o.next_action?'next: '+o.next_action+(o.due_on?' by '+d(o.due_on):''):'',o.renewal_on?'renewal '+d(o.renewal_on):'',o.owner?'owner '+o.owner:''].filter(Boolean).map(esc).join(' · ')+'</small> <a href="#" data-opp="'+o.id+'">Edit</a></div>';}).join(''):'<p class="mute" style="font-size:14px">None yet.</p>')
+ +'<details class="ix-oppd"><summary style="cursor:pointer;font-weight:600">Add an opportunity</summary>'+oppForm({},link)+'</details>';}
+function oppForm(o,link){var svc=(window.__services||[]).map(function(s){return s.name;});
+ return '<form class="ix-form ix-of" style="margin-top:8px"><input type="hidden" name="id" value="'+esc(o.id||'')+'"><label>Service<select name="service">'+opt(svc,o.service)+'</select></label><label>Stage<select name="stage">'+opt(STG,o.stage||'enquiry')+'</select></label>'
+ +'<label class="w">Title<input name="title" maxlength="160" value="'+esc(o.title||'')+'"></label><label class="w">What prompted it<textarea name="need" rows="2">'+esc(o.need||'')+'</textarea></label>'
+ +'<label>Buyer (budget holder)<input class="ix-ocp" data-for="buyer_contact_id" placeholder="Type a contact" value="'+esc(o.buyer||'')+'"><input type="hidden" name="buyer_contact_id" value="'+esc(o.buyer_contact_id||'')+'"></label>'
+ +'<label>Day-to-day user<input class="ix-ocp" data-for="user_contact_id" placeholder="Type a contact" value="'+esc(o.user_name||'')+'"><input type="hidden" name="user_contact_id" value="'+esc(o.user_contact_id||'')+'"></label>'
+ +'<label>Quoted price<input type="number" name="quoted_price" min="0" step="50" value="'+(o.quoted_price!=null?o.quoted_price:'')+'"></label><label>Currency<select name="currency">'+opt(['GBP','EUR','USD'],o.currency||'GBP')+'</select></label>'
+ +'<label>Frequency<select name="frequency">'+opt(['','one-off','monthly','quarterly','annual'],o.frequency)+'</select></label><label>Owner<input name="owner" maxlength="60" value="'+esc(o.owner||me||'')+'"></label>'
+ +'<label>Next action<input name="next_action" maxlength="300" value="'+esc(o.next_action||'')+'"></label><label>Due<input type="date" name="due_on" value="'+d(o.due_on)+'"></label><label>Renewal date<input type="date" name="renewal_on" value="'+d(o.renewal_on)+'"></label>'
+ +'<input type="hidden" name="team_id" value="'+(link.team_id||o.team_id||'')+'"><input type="hidden" name="agency_id" value="'+esc(link.agency_id||o.agency_id||'')+'"><input type="hidden" name="player_id" value="'+(link.player_id||o.player_id||'')+'">'
+ +'<label class="w">Notes<textarea name="notes" rows="2">'+esc(o.notes||'')+'</textarea></label><div class="w"><button class="btn" type="submit">Save opportunity</button></div></form>';}
+function contactPicker(input,hidden){var box=document.createElement('ul');box.hidden=true;input.parentNode.classList.add('ix-pick');input.parentNode.appendChild(box);var t;
+ input.addEventListener('input',function(){hidden.value='';clearTimeout(t);var v=input.value;if(v.length<2){box.hidden=true;return;}t=setTimeout(function(){api('/api/intel?view=contacts&q='+encodeURIComponent(v)).then(function(r){
+  box.innerHTML=r.slice(0,12).map(function(c){return '<li data-id="'+c.id+'" data-name="'+esc(c.name)+'">'+esc(c.name)+' <span class="mute">'+esc([c.role,c.team||c.agency].filter(Boolean).join(', '))+'</span></li>';}).join('');box.hidden=!r.length;});},250);});
+ box.addEventListener('mousedown',function(e){var li=e.target.closest('li[data-id]');if(!li)return;e.preventDefault();box.hidden=true;input.value=li.dataset.name;hidden.value=li.dataset.id;});
+ input.addEventListener('blur',function(){setTimeout(function(){box.hidden=true;},150);});}
+function wireOppForm(f,after){$$('.ix-ocp',f).forEach(function(i){contactPicker(i,f[i.dataset.for]);});
+ f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('button'),body={action:'opportunity_save'};['id','service','stage','title','need','buyer_contact_id','user_contact_id','quoted_price','currency','frequency','owner','next_action','due_on','renewal_on','team_id','agency_id','player_id','notes'].forEach(function(k){body[k]=f[k].value;});
+  b.textContent='Saving…';api('/api/intel',body).then(after).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};}
+function wireOpp(link,after){$$('#ix-dbody .ix-of').forEach(function(f){wireOppForm(f,after);});}
+document.addEventListener('click',function(e){var a=e.target.closest('[data-opp]');if(!a)return;e.preventDefault();
+ api('/api/intel?view=opportunities').then(function(r){var o=r.find(function(x){return x.id===a.dataset.opp;});if(!o)return;$('#ix-dr').classList.add('open');
+  $('#ix-dbody').innerHTML='<h3 style="margin-top:0">Opportunity</h3><p class="mute">'+esc([o.team,o.agency,o.player].filter(Boolean).join(' · '))+'</p>'+oppForm(o,{});wireOppForm($('#ix-dbody .ix-of'),function(){$('#ix-dr').classList.remove('open');loadOpps();});});});
+function loadOpps(){api('/api/intel?view=opportunities&open='+($('#ix-oopen').checked?'1':'0')).then(function(r){
+ $('#ix-orows').innerHTML=r.length?r.map(function(o){return '<tr data-opp="'+o.id+'"><td><b>'+esc(o.service)+'</b>'+(o.title?'<small style="display:block" class="mute">'+esc(o.title)+'</small>':'')+'</td><td>'+esc(o.team||o.agency||o.player||'')+'</td><td>'+esc(o.stage)+'</td><td>'+esc(o.buyer||'')+'</td><td class="n">'+(o.quoted_price!=null?esc(o.currency)+' '+Number(o.quoted_price).toLocaleString('en-GB'):'')+'</td><td>'+esc(o.next_action||'')+'</td><td>'+esc(d(o.due_on))+'</td><td>'+esc(o.owner||'')+'</td></tr>';}).join(''):'<tr><td colspan="8">No opportunities. Add one from a club, agency or player profile.</td></tr>';});}
+$('#ix-oopen').onchange=loadOpps;
+
+// Outreach
+function loadOutreachForm(){var L=(window.__meta&&window.__meta.leagues||[]).filter(function(l){return l.tracked;});var C={};L.forEach(function(l){if(l.country)C[l.country]=1;});
+ $('#ix-ocountries').innerHTML=Object.keys(C).sort().map(function(c){return '<option>'+esc(c)+'</option>';}).join('');
+ $('#ix-oleagues').innerHTML=L.map(function(l){return '<option value="'+l.id+'">'+esc(l.name)+' ('+esc(l.country||'')+')</option>';}).join('');
+ $('#ix-oservice').innerHTML=(window.__services||[]).map(function(s){return '<option>'+esc(s.name)+'</option>';}).join('');
+ teamPlayerPicker();loadCampaigns();}
+function teamPlayerPicker(){var i=$('#ix-oplayer'),h=$('#ix-oplayerid');if(i.dataset.w)return;i.dataset.w=1;var box=document.createElement('ul');box.hidden=true;i.parentNode.classList.add('ix-pick');i.parentNode.appendChild(box);var t;
+ i.addEventListener('input',function(){h.value='';clearTimeout(t);if(i.value.length<2){box.hidden=true;return;}t=setTimeout(function(){api('/api/intel?q='+encodeURIComponent(i.value)+'&limit=10').then(function(r){box.innerHTML=r.rows.map(function(p){return '<li data-id="'+p.id+'" data-name="'+esc(p.name)+'">'+esc(p.name)+' <span class="mute">'+esc(p.team||'')+'</span></li>';}).join('');box.hidden=!r.rows.length;});},250);});
+ box.addEventListener('mousedown',function(e){var li=e.target.closest('li[data-id]');if(!li)return;e.preventDefault();box.hidden=true;i.value=li.dataset.name;h.value=li.dataset.id;});}
+var OUT=null;
+$('#ix-obuild').onsubmit=function(e){e.preventDefault();var f=e.target,b=f.querySelector('button');b.textContent='Building…';
+ var body={action:'outreach_build',service:f.service.value,target:f.target.value,player_id:$('#ix-oplayerid').value,countries:$$('#ix-ocountries option:checked').map(function(o){return o.value;}),league_ids:$$('#ix-oleagues option:checked').map(function(o){return +o.value;})};
+ api('/api/intel',body).then(function(r){OUT=r;b.textContent='Build list';drawOutreach();}).catch(function(err){b.textContent=(err&&err.error)||'Try again';});};
+function drawOutreach(){var r=OUT,h='<p class="ix-status">'+r.clubs_considered+' clubs considered · '+r.proposed.length+' proposed · '+r.held.length+' held · '+r.no_contact.length+' without a contact · '+r.duplicates.length+' already approached</p>';
+ var row=function(x,chk){return '<tr><td>'+(chk?'<input type="checkbox" class="ix-ochk" data-t="'+x.team_id+'" checked style="width:auto">':'')+'</td><td><a href="#" data-club="'+x.team_id+'">'+esc(x.club)+'</a><small class="mute" style="display:block">'+esc(x.league+' · '+(x.country||''))+'</small></td><td>'+(x.contact_id?'<a href="#" data-contact="'+x.contact_id+'">'+esc(x.contact)+'</a><small class="mute" style="display:block">'+esc(x.role||'')+'</small>':'–')+'</td><td>'+esc(x.channel||'')+'</td><td>'+esc(x.last_verified?d(x.last_verified):'')+'</td><td style="white-space:normal">'+esc(x.reason||'')+'</td></tr>';};
+ var tbl=function(t,l,chk){return l.length?'<h4 style="margin-top:14px">'+t+' ('+l.length+')</h4><div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th></th><th>Club</th><th>Contact</th><th>Channel</th><th>Verified</th><th>Note</th></tr></thead><tbody>'+l.map(function(x){return row(x,chk);}).join('')+'</tbody></table></div>':'';};
+ h+=tbl('Proposed',r.proposed,true)+tbl('Held: check before including',r.held,false)+tbl('Already approached (duplicates)',r.duplicates,false)+tbl('No contact yet: assign someone to find one',r.no_contact,false);
+ h+='<form class="ix-form" id="ix-osave" style="margin-top:14px"><label class="w">Name this list<input name="name" required maxlength="160" placeholder="e.g. Placement: left wingers, Scandinavia, January"></label>'
+  +'<label class="w">Draft subject<input name="draft_subject" maxlength="300"></label><label class="w">Draft message (use {first_name}, {club}, {player}). Nothing is sent from here.<textarea name="draft_body" rows="6"></textarea></label>'
+  +'<div class="w"><button class="btn" type="submit">Save outreach list</button></div></form>';
+ $('#ix-oresult').innerHTML=h;
+ $('#ix-osave').onsubmit=function(e){e.preventDefault();var f=e.target,keep={};$$('.ix-ochk:checked').forEach(function(c){keep[c.dataset.t]=1;});
+  var rec=r.proposed.filter(function(x){return keep[x.team_id];}).concat(r.held,r.no_contact.slice(0,0));
+  api('/api/intel',{action:'campaign_save',name:f.name.value,service:r.service,player_id:$('#ix-oplayerid').value,target:r.target,draft_subject:f.draft_subject.value,draft_body:f.draft_body.value,
+   countries:$$('#ix-ocountries option:checked').map(function(o){return o.value;}),league_ids:$$('#ix-oleagues option:checked').map(function(o){return +o.value;}),recipients:rec})
+  .then(function(x){$('#ix-oresult').innerHTML='';loadCampaigns();openCampaign(x.id);}).catch(function(err){f.querySelector('button').textContent=(err&&err.error)||'Not saved';});};}
+function loadCampaigns(){api('/api/intel?view=campaigns').then(function(r){$('#ix-ocamps').innerHTML=r.length?r.map(function(c){return '<div class="ix-entry"><a href="#" data-camp="'+c.id+'"><b>'+esc(c.name)+'</b></a> · '+esc(c.service||'')+(c.player?' · '+esc(c.player):'')+'<small>'+c.recipients+' clubs · '+c.sent+' sent · '+c.replies+' outcomes · '+esc(d(c.created_at))+' by '+esc(c.created_by||'')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No outreach lists yet.</p>';});}
+function fillDraft(t,x,c){var first=(x.contact||'').split(' ')[0]||'';return String(t||'').replace(/\{first_name\}/g,first).replace(/\{club\}/g,x.club||'').replace(/\{player\}/g,c.player||'');}
+function openCampaign(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';$('#ix-dr').classList.add('open');
+ api('/api/intel?view=campaign&id='+id).then(function(j){var c=j.campaign,h='<h3 style="margin:0">'+esc(c.name)+'</h3><p class="mute">'+esc([c.service,c.player].filter(Boolean).join(' · '))+'</p><p class="mute" style="font-size:13px">Drafts open in your own email or WhatsApp. Mark each one Sent when you have sent it; that logs it against the club and contact.</p>';
+  h+=j.recipients.map(function(x){var subj=fillDraft(c.draft_subject,x,c),body=fillDraft(c.draft_body,x,c);
+   var link=x.email?'mailto:'+encodeURIComponent(x.email)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body):(x.phone?'https://wa.me/'+String(x.phone).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(body):'');
+   return '<div class="ix-entry" style="border-color:'+(x.status==='sent'||x.status==='replied'?'#1a7f37':x.status==='held'?'#a33':'#B8860B')+'"><a href="#" data-club="'+x.team_id+'"><b>'+esc(x.club)+'</b></a> · '+(x.contact?'<a href="#" data-contact="'+x.contact_id+'">'+esc(x.contact)+'</a> ('+esc(x.role||'')+')':'no contact')+(x.reason?'<small>'+esc(x.reason)+'</small>':'')
+    +'<form class="ix-row ix-rf" data-t="'+x.team_id+'" style="margin-top:4px">'+(link?'<a class="btn ghost" href="'+esc(link)+'" target="_blank" rel="noopener">Open draft</a>':'')
+    +'<label>Status<select name="status">'+opt(['proposed','approved','held','sent','replied','declined','removed'],x.status)+'</select></label><label>Outcome<input name="outcome" maxlength="2000" value="'+esc(x.outcome||'')+'" style="width:200px"></label>'
+    +'<label>Follow up by<input name="follow_up_by" maxlength="60" style="width:110px" value="'+esc(x.follow_up_by||'')+'"></label><label>On<input type="date" name="follow_up_on" value="'+d(x.follow_up_on)+'"></label><button class="btn ghost" type="submit">Save</button></form></div>';}).join('');
+  $('#ix-dbody').innerHTML=h;
+  $$('#ix-dbody .ix-rf').forEach(function(f){f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('button');b.textContent='Saving…';
+   api('/api/intel',{action:'recipient_update',campaign_id:c.id,team_id:+f.dataset.t,status:f.status.value,outcome:f.outcome.value,follow_up_by:f.follow_up_by.value,follow_up_on:f.follow_up_on.value}).then(function(){b.textContent='Saved';loadCampaigns();}).catch(function(err){b.textContent=(err&&err.error)||'Not saved';});};});
+ });}
+document.addEventListener('click',function(e){var a=e.target.closest('[data-camp]');if(!a)return;e.preventDefault();openCampaign(a.dataset.camp);});
+api('/api/intel?view=services').then(function(r){window.__services=r;}).catch(function(){});
+
 function loadLists(){api('/api/intel?view=lists').then(function(j){window.__lists=j;
  $('#ix-fx').innerHTML='<p style="font-size:14px">€1 base'+j.fx.map(function(f){return ' · 1 '+esc(f.currency)+' = €'+esc(f.eur_per_unit)+' ('+esc(String(f.rate_date).slice(0,10))+(f.source?', '+esc(f.source):'')+')';}).join('')+(j.fx.length?'':' · <b>No GBP or USD rates yet: values and fee caps in those currencies cannot be compared until a rate is added.</b>')+'</p>';
  $('#ix-cov').innerHTML=j.coverage.length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>League</th><th>Season</th><th>Provider</th><th>Data</th><th>Available</th><th>Checked</th></tr></thead><tbody>'+j.coverage.map(function(c){return '<tr><td>'+esc(c.league)+'</td><td>'+esc(c.season||'')+'</td><td>'+esc(c.provider)+'</td><td>'+esc(c.data_type)+'</td><td>'+(c.available?'Yes':'<b>No</b>')+'</td><td>'+esc(String(c.checked_on).slice(0,10))+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute" style="font-size:14px">No coverage checks recorded yet.</p>';
@@ -827,8 +1012,7 @@ function loadLists(){api('/api/intel?view=lists').then(function(j){window.__list
 $('#ix-fxf').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'fx_save',currency:f.currency.value,eur_per_unit:f.eur_per_unit.value,rate_date:f.rate_date.value,source:f.source.value}).then(loadLists);};
 $('#ix-covf').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'coverage_save',league:f.league.value,season:f.season.value,provider:f.provider.value,data_type:f.data_type.value,available:f.available.value,checked_on:f.checked_on.value}).then(function(){f.reset();loadLists();});};
 $('#ix-bstatus').onchange=loadBriefs;
-loadSaved();
-loadMeta().then(search).catch(search);
+loadMe().then(function(){loadSaved();return loadMeta().then(search).catch(search);}).catch(function(){});
 })();
 </script>
 </body></html>

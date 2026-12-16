@@ -41,12 +41,15 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 </style>
 <section class="sec"><div class="wrap">
 <div class="head"><h2>Volta Intelligence: player database.</h2>
-<p class="lede">Players, clubs and their decision-makers in one place, linked together: search players, see which clubs could suit them, record who we know at each club and every conversation. Data comes from Sportmonks, plus any files we import from Comparisonator.</p></div>
+<p class="lede">Players, clubs and their decision-makers in one place, linked together: search players, see which clubs could suit them, record who we know at each club and every conversation. Data comes from Sportmonks, plus any files we import from Comparisonator.</p><p class="ix-status" id="ix-me" style="margin-top:8px"></p></div>
 <div class="ix-tabs" role="tablist">
 <button role="tab" data-tab="players" aria-selected="true">Players</button>
 <button role="tab" data-tab="clubs" aria-selected="false">Clubs</button>
 <button role="tab" data-tab="contacts" aria-selected="false">Contacts</button>
 <button role="tab" data-tab="briefs" aria-selected="false">Briefs</button>
+<button role="tab" data-tab="agencies" aria-selected="false">Agencies</button>
+<button role="tab" data-tab="opps" aria-selected="false">Opportunities</button>
+<button role="tab" data-tab="outreach" aria-selected="false">Outreach</button>
 <button role="tab" data-tab="shortlist" aria-selected="false">Shortlists</button>
 <button role="tab" data-tab="imports" aria-selected="false">Imported data</button>
 <button role="tab" data-tab="data" aria-selected="false">Data and updates</button>
@@ -117,6 +120,30 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="ix-scroll"><table class="ix"><thead><tr><th>Brief</th><th>Club</th><th>Position</th><th>Foot</th><th class="n">Fee cap</th><th>Deadline</th><th>Source</th><th>Send to</th><th class="n">Players</th></tr></thead><tbody id="ix-brows"></tbody></table></div>
 </div>
 
+<div data-panel="agencies" hidden>
+<div class="ix-row" style="margin-bottom:12px"><label style="flex:1 1 260px">Search<input id="ix-aq" placeholder="Agency or country" style="width:100%"></label><button class="btn" type="button" id="ix-anew">Add an agency</button></div>
+<div class="ix-scroll"><table class="ix"><thead><tr><th>Agency</th><th>Country</th><th class="n">Agents</th><th class="n">Players</th></tr></thead><tbody id="ix-arows"></tbody></table></div>
+</div>
+
+<div data-panel="opps" hidden>
+<div class="ix-row" style="margin-bottom:12px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ix-oopen" checked style="width:auto;margin:0"> Open only</label>
+<span class="mute" style="font-size:14px;align-self:center">One opportunity per client and service. Add them from a club, agency or player profile.</span></div>
+<div class="ix-scroll"><table class="ix"><thead><tr><th>Service</th><th>Client</th><th>Stage</th><th>Buyer</th><th class="n">Quoted</th><th>Next action</th><th>Due</th><th>Owner</th></tr></thead><tbody id="ix-orows"></tbody></table></div>
+</div>
+
+<div data-panel="outreach" hidden>
+<form class="ix-filters" id="ix-obuild" style="grid-template-columns:1.2fr 1.5fr 2fr 0.7fr 1.3fr;align-items:start">
+<label>Service<select name="service" id="ix-oservice"></select></label>
+<label>Territories (hold Ctrl or Cmd for several)<select id="ix-ocountries" multiple size="6"></select></label>
+<label>Leagues (optional)<select id="ix-oleagues" multiple size="6"></select></label>
+<label>Clubs wanted<input type="number" name="target" min="1" max="300" value="30"></label>
+<label>Player being offered (optional)<input id="ix-oplayer" placeholder="Type a player" autocomplete="off"><input type="hidden" id="ix-oplayerid"></label>
+<div style="grid-column:1/-1"><button class="btn" type="submit">Build list</button> <span class="mute" style="font-size:13px">One contact per club, chosen by purpose. Opt-outs are excluded, unverified contacts are held and earlier approaches are flagged.</span></div>
+</form>
+<div id="ix-oresult"></div>
+<h3 style="margin-top:22px">Outreach lists</h3><div id="ix-ocamps"></div>
+</div>
+
 <div data-panel="shortlist" hidden><div class="ix-list" id="ix-short"><p class="mute">Loading…</p></div></div>
 
 <div data-panel="imports" hidden>
@@ -137,6 +164,12 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="notice" id="ix-token" hidden><b>Sportmonks is not connected yet.</b><p>Add the API token on Vercel (project volta-group, Settings, Environment Variables, name SPORTMONKS_API_TOKEN), then redeploy. "Update data" will then work.</p></div>
 <div class="ix-row"><button class="btn" id="ix-sync" type="button">Update data</button><span class="ix-status" id="ix-syncmsg"></span></div>
 <p class="mute" style="font-size:14px">Leagues, clubs and transfers refresh weekly, squads and player stats daily. A full first load takes a while because Sportmonks allows a set number of requests an hour. If it stops at the limit, press the button again later and it carries on from where it stopped.</p>
+<div id="ix-staffbox" hidden><h3 style="margin-top:24px">Staff access</h3><p class="mute" style="font-size:14px">Each person gets their own access code. The code signs them in, sets what they can see, records their name against what they save, and works as their Claude connector address. Add yourself first as Admin: once anyone is added, everyone needs a code.</p>
+<div id="ix-staff" class="ix-scroll"></div>
+<form class="ix-row" id="ix-sform" style="margin-top:10px"><label>Name<input name="name" required maxlength="80"></label><label>Email<input name="email" type="email" maxlength="160"></label>
+<label>Access<select name="role"><option value="staff">Staff</option><option value="admin">Admin</option><option value="analyst">Analyst</option><option value="viewer">Viewer</option></select></label><button class="btn" type="submit">Add and create code</button></form>
+<p id="ix-scode" style="margin-top:10px"></p>
+<p class="mute" style="font-size:13px">Admin: everything. Staff: everything except staff access. Analyst: players, clubs, snapshots and reports, without contact details, fees or deal terms. Viewer: read only, also without communication logs.</p></div>
 <h3 style="margin-top:24px">Snapshots older than 30 days</h3><div id="ix-stale" class="ix-log"></div>
 <h3 style="margin-top:24px">Exchange rates</h3><p class="mute" style="font-size:14px">Used to compare values and fee caps in different currencies. Each rate keeps its date.</p><div id="ix-fx"></div>
 <form class="ix-row" id="ix-fxf"><label>Currency<select name="currency"><option>GBP</option><option>USD</option></select></label><label>Euros per unit<input name="eur_per_unit" type="number" step="0.0001" min="0" required style="width:110px"></label><label>Rate date<input type="date" name="rate_date"></label><label>Source<input name="source" maxlength="120" placeholder="e.g. ECB reference rate"></label><button class="btn ghost" type="submit">Save rate</button></form>
@@ -151,6 +184,11 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 </div>
 </div></section>
 
+<div id="ix-login" hidden style="position:fixed;inset:0;background:rgba(10,10,10,.6);z-index:80;display:grid;place-items:center;padding:16px">
+<form id="ix-lform" style="background:#fff;border:2px solid var(--ink);border-radius:8px;padding:26px;max-width:420px;width:100%">
+<h3 style="margin-top:0">Sign in to the player database</h3><p class="mute" style="font-size:14px">Enter your personal access code. Ask an admin for one if you don't have it.</p>
+<input id="ix-lcode" autocomplete="one-time-code" placeholder="XXXXX-XXXXX-XXXXX" style="width:100%;padding:10px;font:inherit;text-transform:uppercase" required>
+<p id="ix-lmsg" style="color:#a33;font-size:14px;min-height:1em"></p><button class="btn" type="submit">Sign in</button></form></div>
 <aside class="ix-drawer" id="ix-dr" aria-label="Player profile"><button class="x" type="button" aria-label="Close" id="ix-close">×</button><div id="ix-dbody"></div></aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -160,7 +198,7 @@ var $=function(s,e){return (e||document).querySelector(s)},$$=function(s,e){retu
 function esc(s){return (s==null?'':String(s)).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function num(v,d){return v==null||v===''?'–':(d?Number(v).toFixed(d):Number(v).toLocaleString('en-GB'));}
 function api(u,body){return fetch(u,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{credentials:'same-origin'})
- .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j;});});}
+ .then(function(r){return r.json().then(function(j){if(r.status===401&&j&&j.login&&typeof showLogin==='function')showLogin();if(!r.ok)throw j;return j;});});}
 var me='';try{me=localStorage.getItem('ix-me')||'';}catch(e){}
 var rows=[],cmp=[],meta=null;
 
@@ -168,7 +206,7 @@ var rows=[],cmp=[],meta=null;
 $$('.ix-tabs button').forEach(function(b){b.onclick=function(){
  $$('.ix-tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b);});
  $$('[data-panel]').forEach(function(p){p.hidden=p.dataset.panel!==b.dataset.tab;});
- if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='clubs')loadClubs(); if(b.dataset.tab==='contacts')loadContacts(); if(b.dataset.tab==='briefs')loadBriefs(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
+ if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='clubs')loadClubs(); if(b.dataset.tab==='contacts')loadContacts(); if(b.dataset.tab==='briefs')loadBriefs(); if(b.dataset.tab==='agencies')loadAgencies(); if(b.dataset.tab==='opps')loadOpps(); if(b.dataset.tab==='outreach')loadOutreachForm(); if(b.dataset.tab==='data')loadStaff(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
 };});
 
 // Search
@@ -297,7 +335,7 @@ $('#ix-up').onclick=function(){
 };
 
 // Data and updates
-function loadMeta(){return api('/api/intel?view=meta').then(function(j){meta=j;
+function loadMeta(){return api('/api/intel?view=meta').then(function(j){meta=j;window.__meta=j;
  var c=j.counts;$('#ix-counts').innerHTML=[['Players',c.players],['Clubs',c.teams],['Leagues tracked',c.leagues],['On shortlists',c.shortlisted]].map(function(x){return '<div><b>'+num(x[1])+'</b><span>'+x[0]+'</span></div>';}).join('');
  $('#ix-token').hidden=j.token;
  $('#ix-lg').innerHTML=j.leagues.length?j.leagues.map(function(l){return '<label><input type="checkbox" data-l="'+l.id+'"'+(l.tracked?' checked':'')+'> '+esc(l.name)+' <span class="mute">'+esc(l.country||'')+(l.teams?' · '+l.synced+'/'+l.teams+' clubs':'')+'</span></label>';}).join(''):'<p class="mute">Leagues appear after the first update.</p>';
@@ -322,6 +360,7 @@ $('#ix-sync').onclick=function(){
 
 /*@CRM@*/
 /*@UI2@*/
+/*@UI3@*/
 function loadLists(){api('/api/intel?view=lists').then(function(j){window.__lists=j;
  $('#ix-fx').innerHTML='<p style="font-size:14px">€1 base'+j.fx.map(function(f){return ' · 1 '+esc(f.currency)+' = €'+esc(f.eur_per_unit)+' ('+esc(String(f.rate_date).slice(0,10))+(f.source?', '+esc(f.source):'')+')';}).join('')+(j.fx.length?'':' · <b>No GBP or USD rates yet: values and fee caps in those currencies cannot be compared until a rate is added.</b>')+'</p>';
  $('#ix-cov').innerHTML=j.coverage.length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>League</th><th>Season</th><th>Provider</th><th>Data</th><th>Available</th><th>Checked</th></tr></thead><tbody>'+j.coverage.map(function(c){return '<tr><td>'+esc(c.league)+'</td><td>'+esc(c.season||'')+'</td><td>'+esc(c.provider)+'</td><td>'+esc(c.data_type)+'</td><td>'+(c.available?'Yes':'<b>No</b>')+'</td><td>'+esc(String(c.checked_on).slice(0,10))+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute" style="font-size:14px">No coverage checks recorded yet.</p>';
@@ -331,8 +370,7 @@ function loadLists(){api('/api/intel?view=lists').then(function(j){window.__list
 $('#ix-fxf').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'fx_save',currency:f.currency.value,eur_per_unit:f.eur_per_unit.value,rate_date:f.rate_date.value,source:f.source.value}).then(loadLists);};
 $('#ix-covf').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'coverage_save',league:f.league.value,season:f.season.value,provider:f.provider.value,data_type:f.data_type.value,available:f.available.value,checked_on:f.checked_on.value}).then(function(){f.reset();loadLists();});};
 $('#ix-bstatus').onchange=loadBriefs;
-loadSaved();
-loadMeta().then(search).catch(search);
+loadMe().then(function(){loadSaved();return loadMeta().then(search).catch(search);}).catch(function(){});
 })();
 </script>
 </body></html>

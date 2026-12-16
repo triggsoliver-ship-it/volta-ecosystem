@@ -113,6 +113,46 @@ export function ensureIntel() {
         id uuid primary key default gen_random_uuid(), name text not null, params jsonb not null, by text, created_at timestamptz not null default now())`;
       await sql`create table if not exists intel_query_log (
         id bigserial primary key, at timestamptz not null default now(), who text, tool text, args jsonb, result_count int, ms int)`;
+      await sql`create table if not exists intel_agencies (
+        id uuid primary key default gen_random_uuid(), name text not null, country text, website text, notes text,
+        created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
+      await sql`alter table intel_contacts add column if not exists kind text not null default 'club'`;
+      await sql`alter table intel_contacts add column if not exists agency_id uuid`;
+      await sql`alter table intel_contacts add column if not exists preferred_channel text`;
+      await sql`alter table intel_contacts add column if not exists opt_out boolean not null default false`;
+      await sql`alter table intel_contacts add column if not exists opt_out_note text`;
+      await sql`alter table intel_contacts add column if not exists decision_roles text[] not null default '{}'`;
+      await sql`create table if not exists intel_representation (
+        id uuid primary key default gen_random_uuid(), player_id int not null, agent_id uuid, agency_id uuid, scope text,
+        start_on date, end_on date, verified_on date, notes text, created_at timestamptz not null default now())`;
+      await sql`create index if not exists intel_rep_player on intel_representation (player_id)`;
+      await sql`create table if not exists intel_services (
+        name text primary key, client text, when_relevant text, involve text, offer text, sort int)`;
+      await sql`insert into intel_services (name, client, when_relevant, involve, offer, sort)
+        select * from json_to_recordset(${JSON.stringify(SERVICES)}::json) as x(name text, client text, when_relevant text, involve text, offer text, sort int)
+        on conflict (name) do nothing`;
+      await sql`create table if not exists intel_opportunities (
+        id uuid primary key default gen_random_uuid(), service text not null, title text, team_id int, agency_id uuid, player_id int,
+        buyer_contact_id uuid, user_contact_id uuid, need text, stage text not null default 'enquiry', quoted_price numeric,
+        currency text not null default 'GBP', frequency text, owner text, next_action text, due_on date, renewal_on date, notes text,
+        created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
+      await sql`create table if not exists intel_staff (
+        id uuid primary key default gen_random_uuid(), name text not null, email text, role text not null default 'staff',
+        code_hash text not null unique, active boolean not null default true, created_by text, created_at timestamptz not null default now(),
+        last_seen timestamptz)`;
+      await sql`create table if not exists intel_campaigns (
+        id uuid primary key default gen_random_uuid(), name text not null, service text, player_id int, countries text[] not null default '{}',
+        league_ids int[] not null default '{}', target int, draft_subject text, draft_body text, created_by text, status text not null default 'draft',
+        created_at timestamptz not null default now())`;
+      await sql`create table if not exists intel_campaign_recipients (
+        campaign_id uuid not null, team_id int not null, contact_id uuid, status text not null default 'proposed', reason text,
+        outcome text, follow_up_by text, follow_up_on date, updated_at timestamptz not null default now(), primary key (campaign_id, team_id))`;
+      await sql`alter table intel_query_log add column if not exists staff_id uuid`;
+      await sql`alter table intel_interactions add column if not exists agency_id uuid`;
+      await sql`alter table intel_interactions add column if not exists service text`;
+      await sql`alter table intel_interactions add column if not exists next_action text`;
+      await sql`alter table intel_interactions add column if not exists due_on date`;
+      await sql`alter table intel_interactions add column if not exists owner text`;
       await sql`create table if not exists intel_sync_log (
         id serial primary key, at timestamptz not null default now(), step text not null, detail text)`;
     })().catch((e) => { ready = undefined; throw e; });
@@ -172,3 +212,30 @@ export function settingsKey(s) {
   return [String(s.target_league || '').toLowerCase(), String(s.season || '').toLowerCase(), String(s.comparison_club || '').toLowerCase(),
     (s.positions || []).map((x) => String(x).toUpperCase()).sort().join('+'), String(s.basis || '').toUpperCase(), s.age_min ?? '', s.age_max ?? ''].join('|');
 }
+
+// Volta service lines (from the blueprint's Services tab).
+export const SERVICES = [
+  ['Player placement', 'Club', 'A confirmed opening matches an available player.', 'Named recruitment lead, head of recruitment or sporting director.', 'Check the brief and authority to introduce. Send the agreed profile.', 1],
+  ['Representation', 'Player', 'The player requests a discussion about their next move.', 'Player and authorised representative, where applicable.', 'Confirm the scope of any existing representation before progressing.', 2],
+  ['Performance analysis', 'Player', 'The player wants to understand a specific role or area for improvement.', 'Player or their representative. Include the coach when agreed.', 'Offer a role comparison, a video review and a follow-up session.', 3],
+  ['Market assessment', 'Agent', 'A client is considering a new league or approaching a contract decision.', "Player's agent or the person responsible for career planning.", 'Prepare a comparison of target leagues, roles and verified openings.', 4],
+  ['Portfolio analysis', 'Agency', 'The agency requests consistent reporting across several clients.', 'Lead agent or head of player services. Confirm who signs off the spend.', 'Agree the players, reporting frequency and sample report for a pilot.', 5],
+  ['Recruitment analysis', 'Club', 'The recruitment team needs a position-specific shortlist.', 'Recruitment analyst or chief scout for evaluation. Confirm the budget holder.', 'Offer a shortlist with evidence, comparison group and availability checks.', 6],
+  ['Squad planning', 'Club', 'The club wants to prepare for expiring contracts or several vacancies.', 'Technical director or director of football and the squad planning lead.', 'Propose a squad depth review with succession options for each role.', 7],
+  ['Opposition analysis', 'Club', 'A coaching team requests additional match preparation.', 'Head of analysis or first-team analyst. Identify the person approving the work.', 'Agree what the report should cover and when coaches need it.', 8],
+  ['Ongoing analysis', 'Club or agency', 'A client requests repeat analysis after an initial project.', 'Existing report user and the named decision-maker for renewal.', 'Review usage, agree output frequency and record the renewal date.', 9],
+  ['Development support', 'Academy or player', 'The player or academy requests a development plan.', 'Academy director, development coach or authorised player contact.', 'Agree the training or mentoring goals, sessions and review date.', 10],
+  ['Market consultancy', 'Club or agency', 'A director wants help entering a market or developing local relationships.', 'Sporting or technical director, agency principal or named project lead.', 'Agree the research question, markets, introductions and exclusions.', 11],
+].map((x) => ({ name: x[0], client: x[1], when_relevant: x[2], involve: x[3], offer: x[4], sort: x[5] }));
+
+// Which job titles to approach first for each purpose (outreach and "choose a contact by purpose").
+export const ROLE_PRIORITY = {
+  'Player placement': ['head of recruitment', 'chief scout', 'sporting director', 'director of football', 'technical director', 'recruitment'],
+  'Recruitment analysis': ['recruitment analyst', 'head of recruitment', 'chief scout', 'analyst', 'technical director'],
+  'Squad planning': ['technical director', 'director of football', 'sporting director', 'head of recruitment'],
+  'Opposition analysis': ['head of analysis', 'analyst', 'first-team', 'assistant', 'head coach'],
+  'Ongoing analysis': ['analyst', 'head of recruitment', 'technical director'],
+  'Market consultancy': ['sporting director', 'technical director', 'director of football', 'chief executive', 'owner'],
+  'Development support': ['academy', 'development', 'coach'],
+  default: ['head of recruitment', 'sporting director', 'technical director', 'director of football', 'chief scout'],
+};

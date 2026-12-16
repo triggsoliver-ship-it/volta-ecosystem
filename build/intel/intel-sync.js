@@ -3,6 +3,7 @@
 // Protected by middleware.js (partner password). Needs SPORTMONKS_API_TOKEN set on Vercel.
 import { sql, json } from './_db.js';
 import { ensureIntel } from './_intel_db.js';
+import * as A from './_intel_auth.js';
 
 const BASE = 'https://api.sportmonks.com/v3/football';
 const POS = { 24: 'Goalkeeper', 25: 'Defender', 26: 'Midfielder', 27: 'Attacker' };
@@ -204,6 +205,9 @@ export async function POST(request) {
   try { b = await request.json(); } catch (e) {}
   try {
     await ensureIntel();
+    const me = await A.getStaff(request);
+    if (!me) return json({ error: 'Sign in with your personal access code.', login: true }, 401);
+    if (me.role !== 'admin' && me.role !== 'staff') return json({ error: 'Only admin and staff can update data.' }, 403);
     if (b.step === 'leagues') return json(await stepLeagues());
     if (b.step === 'teams') return json(await stepTeams());
     if (b.step === 'squads') return json(await stepSquads());

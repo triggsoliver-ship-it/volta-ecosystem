@@ -1,9 +1,14 @@
 // Volta connector for Claude (MCP over streamable HTTP, stateless JSON responses).
 // Read tools over the Volta database plus three save tools (snapshot, report, note) that only run when the user has confirmed.
-// Access: the URL must carry the key stored in the Vercel environment variable VOLTA_MCP_KEY (https://voltasports.co.uk/mcp/<key>).
+// Access: https://voltasports.co.uk/mcp/<personal access code> (same code and access level as the app), or the admin key in VOLTA_MCP_KEY.
 import { sql } from './_db.js';
 import { ensureIntel, POSITIONS } from './_intel_db.js';
 import * as Q from './_intel_q.js';
+import * as A from './_intel_auth.js';
+import * as C from './_intel_crm.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+const ctx = new AsyncLocalStorage();
+const cur = () => ctx.getStore() || { role: 'viewer', name: null, id: null };
 
 const SERVER = { name: 'volta-intelligence', version: '1.0.0' };
 const INSTRUCTIONS = `Volta Intelligence: Volta's own football database (players, clubs, decision-makers, briefs, Comparisonator snapshots, reports).
@@ -48,6 +53,13 @@ const TOOLS = [
   { name: 'league_coverage', description: 'Which leagues lack a data type (e.g. physical tracking, xG) by provider and date checked, plus the leagues and seasons loaded from Sportmonks.',
     inputSchema: S({ data_type: str('e.g. physical, xG, events'), league: str('League name filter.') }) },
   { name: 'metric_dictionary', description: 'The agreed list of metric names, units, providers and definitions, and the position names with their football aliases.', inputSchema: S({}) },
+  { name: 'get_agency', description: 'Agency profile: agents, represented players (club, league, position), markets, opportunities and communication.',
+    inputSchema: S({ agency: str('Agency name.') }, ['agency']) },
+  { name: 'list_opportunities', description: 'Service opportunities (sales pipeline) with buyer and day-to-day user, stage, quoted price, next action and renewal date.',
+    inputSchema: S({ open_only: bool('Only open opportunities (default true).'), club: str('Club name filter.'), agency: str('Agency name filter.') }) },
+  { name: 'build_outreach_list', description: 'Propose an outreach list for a service across territories and leagues: one contact per club chosen by purpose, with duplicates, earlier approaches, opt-outs and unverified contacts held back. Read-only: nothing is sent.',
+    inputSchema: S({ service: str('Service, e.g. Player placement, Recruitment analysis, Squad planning.'), countries: arr('Competition countries.'), leagues: arr('League names.'),
+      target: num('Number of clubs wanted.'), player: str('Player being offered, if any (used for the duplicate check).') }, ['service']) },
   { name: 'save_snapshot', description: 'Save a Comparisonator search result as a new dated snapshot (never overwrites). Only after the user confirms. Include settings and every metric with unit, rank and pool size.',
     inputSchema: S({ ...CONFIRM, player: str('Player name or id.'), comparisonator_player_id: str('Id from the Comparisonator profile URL.'), captured_on: str('YYYY-MM-DD (default today).'),
       matches: num('Player matches at capture.'), minutes: num('Player minutes at capture.'), target_league: str('League used for the comparison.'), season: str('Season, e.g. 2026/2027.'),
@@ -84,7 +96,10 @@ async function contactId(name) {
   if (rows.length !== 1) throw new Error(rows.length ? `More than one contact matches "${name}".` : `No contact found for "${name}".`);
   return rows[0].id;
 }
-const needConfirm = (a) => { if (a.user_confirmed !== true || !a.confirmed_by) throw new Error('Not saved: ask the user to confirm in the chat first, then pass user_confirmed=true and confirmed_by.'); };
+const needConfirm = (a, action) => {
+  if (action && !A.can(cur().role, action)) throw new Error('Not saved: your access level does not allow this.');
+  if (cur().name && !a.confirmed_by) a.confirmed_by = cur().name;
+  if (a.user_confirmed !== true || !a.confirmed_by) throw new Error('Not saved: ask the user to confirm in the chat first, then pass user_confirmed=true and confirmed_by.'); };
 
 async function run(name, a) {
   const refreshed = await lastRefresh();
@@ -198,14 +213,35 @@ async function run(name, a) {
     }
     case 'metric_dictionary': return { metrics: await sql`select name, unit, provider, per90, definition, aliases from intel_metrics order by provider, name`,
       positions: POSITIONS.map((p) => ({ name: p.name, group: p.group, aliases: p.aliases })) };
+    case 'get_agency': {
+      const rows = await sql`select id, name from intel_agencies where lower(name) like ${'%' + String(a.agency).toLowerCase() + '%'} limit 5`;
+      if (!rows.length) throw new Error(`No agency found for "${a.agency}".`);
+      if (rows.length > 1 && !rows.find((r) => r.name.toLowerCase() === String(a.agency).toLowerCase())) return { ambiguous: rows };
+      const r = await C.getAgency((rows.find((x) => x.name.toLowerCase() === String(a.agency).toLowerCase()) || rows[0]).id);
+      const markets = {}; r.players.forEach((p) => { const k = (p.league || 'Unknown') + (p.country ? ' (' + p.country + ')' : ''); markets[k] = (markets[k] || 0) + 1; });
+      return { ...r, markets, evidence: ev({}) };
+    }
+    case 'list_opportunities': {
+      let rows = await C.listOpportunities({ open: a.open_only !== false });
+      if (a.club) rows = rows.filter((o) => String(o.team || '').toLowerCase().includes(String(a.club).toLowerCase()));
+      if (a.agency) rows = rows.filter((o) => String(o.agency || '').toLowerCase().includes(String(a.agency).toLowerCase()));
+      return { opportunities: rows, evidence: ev({}) };
+    }
+    case 'build_outreach_list': {
+      const leagueIds = [];
+      for (const n of a.leagues || []) { const ls = await sql`select id from intel_leagues where tracked and lower(name) = ${String(n).toLowerCase()}`; ls.forEach((l) => leagueIds.push(l.id)); }
+      const pid = a.player ? (await one('player', a.player)).id : null;
+      const r = await C.buildOutreach({ service: a.service, countries: a.countries || [], league_ids: leagueIds, target: a.target || 30, player_id: pid });
+      return { ...r, note: 'Proposal only. Review recipients and the draft with the user; nothing is sent from here.', evidence: ev({}) };
+    }
     case 'save_snapshot': {
-      needConfirm(a);
+      needConfirm(a, 'snapshot_save');
       const f = await one('player', a.player); if (f.ambiguous) return { ambiguous: f.ambiguous, note: 'Not saved: ask which player is meant.' };
       const r = await Q.saveSnapshot({ ...a, player_id: f.id, captured_by: a.confirmed_by, method: a.method || 'Claude draft, approved by analyst' });
       return { saved: true, snapshot_id: r.id, metrics_saved: r.metrics, settings_key: r.settings_key, confirmed_by: a.confirmed_by };
     }
     case 'save_report': {
-      needConfirm(a);
+      needConfirm(a, 'report_save');
       const pids = [], tids = [];
       for (const x of a.players || []) { const f = await one('player', x); if (f.id) pids.push(f.id); }
       for (const x of a.clubs || []) { const f = await one('club', x); if (f.id) tids.push(f.id); }
@@ -213,7 +249,7 @@ async function run(name, a) {
       return { saved: true, report_id: r.id, version: r.version, players: pids.length, clubs: tids.length, snapshots_linked: (a.snapshot_ids || []).length, confirmed_by: a.confirmed_by };
     }
     case 'save_note': {
-      needConfirm(a);
+      needConfirm(a, 'interaction_add');
       const pid = a.player ? (await one('player', a.player)).id : null;
       let tid = a.club ? (await one('club', a.club)).id : null;
       const cid = a.contact ? await contactId(a.contact) : null;
@@ -244,14 +280,17 @@ const rpc = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcErr = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const reply = (obj, status = 200) => new Response(obj == null ? null : JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-function authorised(request) {
-  const want = process.env.VOLTA_MCP_KEY || '';
-  if (want.length < 16) return false;
+async function authorised(request) {
   const u = new URL(request.url);
   const got = u.searchParams.get('key') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (got.length !== want.length) return false;
-  let diff = 0; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
-  return diff === 0;
+  if (!got) return null;
+  const want = process.env.VOLTA_MCP_KEY || '';
+  if (want.length >= 16 && got.length === want.length) {
+    let diff = 0; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
+    if (diff === 0) return { role: 'admin', name: null, id: null };
+  }
+  if (/^[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}$/i.test(got)) { await ensureIntel(); const st = await A.staffByCode(got); if (st) return st; }
+  return null;
 }
 
 async function handle(msg) {
@@ -265,12 +304,12 @@ async function handle(msg) {
     const t0 = Date.now();
     try {
       await ensureIntel();
-      const out = await run(name, args);
-      sql`insert into intel_query_log (who, tool, args, result_count, ms) values (${args.confirmed_by || 'claude'}, ${name}, ${JSON.stringify(args)}::jsonb,
+      const out = A.redact(cur().role, await run(name, args));
+      sql`insert into intel_query_log (who, staff_id, tool, args, result_count, ms) values (${cur().name || args.confirmed_by || 'connector'}, ${cur().id || null}, ${name}, ${JSON.stringify(args)}::jsonb,
         ${Array.isArray(out.players) ? out.players.length : null}, ${Date.now() - t0})`.catch(() => {});
       return rpc(id, { content: [{ type: 'text', text: JSON.stringify(out, null, 1) }] });
     } catch (e) {
-      sql`insert into intel_query_log (who, tool, args, ms) values (${args.confirmed_by || 'claude'}, ${name}, ${JSON.stringify({ ...args, error: e.message })}::jsonb, ${Date.now() - t0})`.catch(() => {});
+      sql`insert into intel_query_log (who, staff_id, tool, args, ms) values (${cur().name || args.confirmed_by || 'connector'}, ${cur().id || null}, ${name}, ${JSON.stringify({ ...args, error: e.message })}::jsonb, ${Date.now() - t0})`.catch(() => {});
       return rpc(id, { content: [{ type: 'text', text: 'Error: ' + e.message }], isError: true });
     }
   }
@@ -278,7 +317,10 @@ async function handle(msg) {
 }
 
 export async function POST(request) {
-  if (!authorised(request)) return reply({ error: 'Unauthorised' }, 401);
+  const who = await authorised(request);
+  if (!who) return reply({ error: 'Unauthorised' }, 401);
+
+  return ctx.run(who, async () => {
   let body;
   try { body = await request.json(); } catch (e) { return reply(rpcErr(null, -32700, 'Parse error'), 400); }
   if (Array.isArray(body)) {
@@ -287,9 +329,10 @@ export async function POST(request) {
   }
   const out = await handle(body);
   return out ? reply(out) : reply(null, 202);
+  });
 }
 export async function GET(request) {
-  if (!authorised(request)) return reply({ error: 'Unauthorised' }, 401);
+  if (!(await authorised(request))) return reply({ error: 'Unauthorised' }, 401);
   return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
 }
 export async function DELETE() { return new Response(null, { status: 405 }); }

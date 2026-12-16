@@ -307,10 +307,10 @@ def intel_page():
     h = head(k, "Volta player database", "Private Volta Intelligence player database.", path="/partners/intelligence", noindex=True)
     h += header(k, [("/partners", "Partner hub"), ("/partners/inbox", "Inbox")], home="/partners").replace('<a class="btn" href="#contact">Get in touch</a>', "")
     page = open(os.path.join(d, "page.html")).read()
-    page = page.replace("/*@CRM@*/", open(os.path.join(d, "crm.js")).read()).replace("/*@UI2@*/", open(os.path.join(d, "ui2.js")).read())
+    page = page.replace("/*@CRM@*/", open(os.path.join(d, "crm.js")).read()).replace("/*@UI2@*/", open(os.path.join(d, "ui2.js")).read()).replace("/*@UI3@*/", open(os.path.join(d, "ui3.js")).read())
     h += page
     write(k, h, path="partners/intelligence/index.html")
-    for f in ("intel.js", "intel-sync.js", "_intel_db.js", "_intel_q.js", "mcp.js"):
+    for f in ("intel.js", "intel-sync.js", "_intel_db.js", "_intel_q.js", "mcp.js", "_intel_auth.js", "_intel_crm.js"):
         shutil.copy(os.path.join(d, f), os.path.join(OUT, k, "api", f))
     vj = os.path.join(OUT, k, "vercel.json")
     import json as _j
