@@ -1,0 +1,166 @@
+// Pulls data from Sportmonks into the Volta Intelligence database, a chunk at a time.
+// Steps: leagues -> teams (per league's current season) -> squads (per team, with each player's season stats).
+// Protected by middleware.js (partner password). Needs SPORTMONKS_API_TOKEN set on Vercel.
+import { sql, json } from './_db.js';
+import { ensureIntel } from './_intel_db.js';
+
+const BASE = 'https://api.sportmonks.com/v3/football';
+const POS = { 24: 'Goalkeeper', 25: 'Defender', 26: 'Midfielder', 27: 'Attacker' };
+const T = { apps: 321, starts: 322, minutes: 119, goals: 52, assists: 79, rating: 118, xg: 5304, key_passes: 117,
+  pass_pct: 1584, tackles: 78, interceptions: 100, duels_won: 106, dribbles: 109, yellow: 84, red: 83, clean_sheets: 194, saves: 57 };
+
+class RateLimited extends Error {}
+
+async function sm(path, params = {}) {
+  const token = process.env.SPORTMONKS_API_TOKEN;
+  if (!token) throw new Error('NO_TOKEN');
+  const u = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const r = await fetch(u, { headers: { Authorization: token, Accept: 'application/json' } });
+  if (r.status === 429) throw new RateLimited('Sportmonks hourly limit reached');
+  if (r.status === 404) return { data: [] };
+  if (!r.ok) throw new Error('Sportmonks ' + r.status + ' on ' + path);
+  return r.json();
+}
+
+async function all(path, params = {}) {
+  let page = 1, out = [];
+  for (;;) {
+    const j = await sm(path, { ...params, per_page: 50, page });
+    out = out.concat(j.data || []);
+    if (!j.pagination || !j.pagination.has_more || page >= 40) return out;
+    page++;
+  }
+}
+
+function val(d) {
+  const v = d && d.value;
+  if (v == null) return null;
+  if (typeof v === 'number') return v;
+  if (d.type_id === T.rating) return v.average ?? v.total ?? null;
+  return v.total ?? v.average ?? v.count ?? v.all?.count ?? null;
+}
+
+const log = (step, detail) => sql`insert into intel_sync_log (step, detail) values (${step}, ${String(detail).slice(0, 500)})`.catch(() => {});
+
+async function stepLeagues() {
+  const rows = await all('/leagues', { include: 'currentSeason;country' });
+  const data = rows.map((l) => ({
+    id: l.id, name: l.name, country: l.country?.name || null, image: l.image_path || null, sub_type: l.sub_type || null,
+    current_season_id: l.currentseason?.id || l.current_season?.id || l.currentSeason?.id || null,
+    season_name: l.currentseason?.name || l.current_season?.name || l.currentSeason?.name || null,
+  }));
+  if (data.length) {
+    await sql`insert into intel_leagues (id, name, country, image, sub_type, current_season_id, season_name)
+      select * from json_to_recordset(${JSON.stringify(data)}::json)
+        as x(id int, name text, country text, image text, sub_type text, current_season_id int, season_name text)
+      on conflict (id) do update set name = excluded.name, country = excluded.country, image = excluded.image,
+        sub_type = excluded.sub_type, current_season_id = excluded.current_season_id, season_name = excluded.season_name, updated_at = now()`;
+  }
+  await log('leagues', data.length + ' leagues');
+  return { done: true, leagues: data.length };
+}
+
+async function stepTeams() {
+  const todo = await sql`select id, current_season_id from intel_leagues
+    where tracked and current_season_id is not null and (teams_synced_at is null or teams_synced_at < now() - interval '7 days')
+    order by teams_synced_at nulls first limit 8`;
+  for (const l of todo) {
+    const teams = await all('/teams/seasons/' + l.current_season_id);
+    const t = teams.map((x) => ({ id: x.id, name: x.name, short_code: x.short_code || null, image: x.image_path || null }));
+    if (t.length) {
+      await sql`insert into intel_teams (id, name, short_code, image)
+        select * from json_to_recordset(${JSON.stringify(t)}::json) as x(id int, name text, short_code text, image text)
+        on conflict (id) do update set name = excluded.name, short_code = excluded.short_code, image = excluded.image, updated_at = now()`;
+      const ts = t.map((x) => ({ team_id: x.id, season_id: l.current_season_id, league_id: l.id }));
+      await sql`insert into intel_team_seasons (team_id, season_id, league_id)
+        select * from json_to_recordset(${JSON.stringify(ts)}::json) as x(team_id int, season_id int, league_id int)
+        on conflict (team_id, season_id) do update set league_id = excluded.league_id`;
+    }
+    await sql`update intel_leagues set teams_synced_at = now() where id = ${l.id}`;
+  }
+  const [{ n }] = await sql`select count(*)::int n from intel_leagues
+    where tracked and current_season_id is not null and (teams_synced_at is null or teams_synced_at < now() - interval '7 days')`;
+  await log('teams', todo.length + ' leagues, ' + n + ' left');
+  return { done: n === 0, processed: todo.length, remaining: n };
+}
+
+async function squad(ts) {
+  const j = await sm(`/squads/seasons/${ts.season_id}/teams/${ts.team_id}`, { include: 'player.nationality;details;position' });
+  const players = [], seasons = [];
+  for (const s of j.data || []) {
+    const p = s.player;
+    if (!p) continue;
+    players.push({ id: p.id, name: p.name || p.display_name || ('Player ' + p.id), display_name: p.display_name || null,
+      dob: p.date_of_birth || null, nationality: p.nationality?.name || null, nationality_image: p.nationality?.image_path || null,
+      image: p.image_path || null, height: p.height || null, weight: p.weight || null, position_id: p.position_id || s.position_id || null });
+    const by = {};
+    for (const d of s.details || []) by[d.type_id] = d;
+    const g = (k) => { const v = val(by[T[k]]); return v == null ? null : v; };
+    const n = (k) => { const v = g(k); return v == null ? null : Math.round(v); };
+    seasons.push({ player_id: p.id, team_id: ts.team_id, season_id: ts.season_id, league_id: ts.league_id,
+      position: s.position?.name || POS[s.position_id] || POS[p.position_id] || null, jersey: s.jersey_number || null,
+      apps: n('apps'), starts: n('starts'), minutes: n('minutes'), goals: n('goals'), assists: n('assists'), rating: g('rating'), xg: g('xg'),
+      key_passes: n('key_passes'), pass_pct: g('pass_pct'), tackles: n('tackles'), interceptions: n('interceptions'),
+      duels_won: n('duels_won'), dribbles: n('dribbles'), yellow: n('yellow'), red: n('red'), clean_sheets: n('clean_sheets'), saves: n('saves'),
+      stats: (s.details || []).map((d) => ({ t: d.type_id, v: d.value })) });
+  }
+  if (players.length) {
+    await sql`insert into intel_players (id, name, display_name, dob, nationality, nationality_image, image, height, weight, position_id)
+      select * from json_to_recordset(${JSON.stringify(players)}::json) as x(id int, name text, display_name text, dob date,
+        nationality text, nationality_image text, image text, height int, weight int, position_id int)
+      on conflict (id) do update set name = excluded.name, display_name = excluded.display_name, dob = excluded.dob,
+        nationality = excluded.nationality, nationality_image = excluded.nationality_image, image = excluded.image,
+        height = excluded.height, weight = excluded.weight, position_id = excluded.position_id, updated_at = now()`;
+    await sql`insert into intel_player_seasons (player_id, team_id, season_id, league_id, position, jersey, apps, starts, minutes, goals,
+        assists, rating, xg, key_passes, pass_pct, tackles, interceptions, duels_won, dribbles, yellow, red, clean_sheets, saves, stats)
+      select * from json_to_recordset(${JSON.stringify(seasons)}::json) as x(player_id int, team_id int, season_id int, league_id int,
+        position text, jersey int, apps int, starts int, minutes int, goals int, assists int, rating numeric, xg numeric, key_passes int,
+        pass_pct numeric, tackles int, interceptions int, duels_won int, dribbles int, yellow int, red int, clean_sheets int, saves int, stats jsonb)
+      on conflict (player_id, team_id, season_id) do update set league_id = excluded.league_id, position = excluded.position,
+        jersey = excluded.jersey, apps = excluded.apps, starts = excluded.starts, minutes = excluded.minutes, goals = excluded.goals,
+        assists = excluded.assists, rating = excluded.rating, xg = excluded.xg, key_passes = excluded.key_passes, pass_pct = excluded.pass_pct,
+        tackles = excluded.tackles, interceptions = excluded.interceptions, duels_won = excluded.duels_won, dribbles = excluded.dribbles,
+        yellow = excluded.yellow, red = excluded.red, clean_sheets = excluded.clean_sheets, saves = excluded.saves, stats = excluded.stats, updated_at = now()`;
+  }
+  await sql`update intel_team_seasons set synced_at = now() where team_id = ${ts.team_id} and season_id = ${ts.season_id}`;
+  return players.length;
+}
+
+async function stepSquads() {
+  const todo = await sql`select ts.team_id, ts.season_id, ts.league_id from intel_team_seasons ts
+    join intel_leagues l on l.id = ts.league_id and l.tracked and l.current_season_id = ts.season_id
+    where ts.synced_at is null or ts.synced_at < now() - interval '20 hours'
+    order by ts.synced_at nulls first limit 12`;
+  let players = 0;
+  for (let i = 0; i < todo.length; i += 4) {
+    const res = await Promise.all(todo.slice(i, i + 4).map(squad));
+    players += res.reduce((a, b) => a + b, 0);
+  }
+  const [{ n }] = await sql`select count(*)::int n from intel_team_seasons ts
+    join intel_leagues l on l.id = ts.league_id and l.tracked and l.current_season_id = ts.season_id
+    where ts.synced_at is null or ts.synced_at < now() - interval '20 hours'`;
+  await log('squads', todo.length + ' teams, ' + players + ' players, ' + n + ' left');
+  return { done: n === 0, processed: todo.length, players, remaining: n };
+}
+
+export async function POST(request) {
+  let b = {};
+  try { b = await request.json(); } catch (e) {}
+  try {
+    await ensureIntel();
+    if (b.step === 'leagues') return json(await stepLeagues());
+    if (b.step === 'teams') return json(await stepTeams());
+    if (b.step === 'squads') return json(await stepSquads());
+    if (b.step === 'track' && Number.isInteger(b.league_id)) {
+      await sql`update intel_leagues set tracked = ${!!b.tracked} where id = ${b.league_id}`;
+      return json({ ok: true });
+    }
+    return json({ error: 'Unknown step' }, 400);
+  } catch (e) {
+    if (e.message === 'NO_TOKEN') return json({ error: 'The Sportmonks API token has not been added on Vercel yet (SPORTMONKS_API_TOKEN).' }, 503);
+    if (e instanceof RateLimited) return json({ error: 'Sportmonks hourly limit reached. Carry on in an hour; nothing is lost.', rate_limited: true }, 429);
+    await log('error', e.message);
+    return json({ error: 'Sync failed: ' + e.message }, 502);
+  }
+}

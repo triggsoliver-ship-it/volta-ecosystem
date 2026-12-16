@@ -1,0 +1,243 @@
+<style>
+.ix-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}.ix-tabs button{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+.ix-tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.ix-filters{display:grid;grid-template-columns:2fr repeat(6,1fr);gap:10px;align-items:end;margin-bottom:16px}
+.ix-filters label{font-size:13px;font-weight:600}.ix-filters input,.ix-filters select{width:100%;margin-top:4px;padding:9px 10px;font:inherit;font-size:14px}
+@media (max-width:980px){.ix-filters{grid-template-columns:1fr 1fr}}
+.ix-status{font-size:14px;color:var(--ink-2);margin:0 0 10px}
+.ix-scroll{overflow-x:auto;border:2px solid var(--ink);border-radius:6px;background:#fff}
+table.ix{border-collapse:collapse;width:100%;font-size:14px;min-width:860px}
+table.ix th,table.ix td{padding:9px 10px;border-bottom:1px solid #e3e0d8;text-align:left;white-space:nowrap}
+table.ix th{position:sticky;top:0;background:#f6f4ef;font-size:12px;cursor:pointer}
+table.ix td.n,table.ix th.n{text-align:right;font-variant-numeric:tabular-nums}
+table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
+.ix-p{display:flex;align-items:center;gap:10px}.ix-p img{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#eee}
+.ix-p small{display:block;color:var(--ink-2);font-size:12px}.ix-badge{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:6px}
+.ix-star{color:#B8860B;font-weight:700}
+.ix-drawer{position:fixed;inset:0 0 0 auto;width:min(620px,100%);background:#fff;border-left:2px solid var(--ink);box-shadow:-12px 0 30px rgba(0,0,0,.12);
+ transform:translateX(105%);transition:transform .25s ease;z-index:60;overflow-y:auto;padding:26px}
+.ix-drawer.open{transform:none}@media (prefers-reduced-motion:reduce){.ix-drawer{transition:none}}
+.ix-drawer .x{position:absolute;top:14px;right:16px;font-size:26px;background:none;border:0;cursor:pointer}
+.ix-head{display:flex;gap:16px;align-items:center;margin-bottom:16px}.ix-head img{width:74px;height:74px;border-radius:50%;object-fit:cover;background:#eee}
+.ix-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.ix-kv div{border:1.5px solid var(--ink);border-radius:6px;padding:10px}.ix-kv b{display:block;font-size:20px}.ix-kv span{font-size:12px;color:var(--ink-2)}
+.ix-bar{display:grid;grid-template-columns:140px repeat(var(--c),1fr);gap:14px;align-items:center;font-size:13px;margin:8px 0}
+.ix-bar .v{display:grid;grid-template-columns:1fr 52px;gap:8px;align-items:center}.ix-bar .v i{display:block;height:8px;background:#e6e3db;border-radius:4px;position:relative;overflow:hidden}
+.ix-bar .v i b{position:absolute;inset:0 auto 0 0;background:var(--ink)}.ix-bar .v em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.ix-bar .v.ix-best em{font-weight:700}
+.ix-cmp{border:2px solid var(--ink);border-radius:6px;background:#fff;padding:18px;margin-top:18px}
+.ix-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:760px){.ix-grid2{grid-template-columns:1fr}}
+.ix-list .card{border:2px solid var(--ink);border-radius:6px;background:#fff;padding:14px;margin-bottom:10px}
+.ix-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.ix-row label{font-size:13px;font-weight:600}.ix-row input,.ix-row select,.ix-row textarea{margin-top:4px;padding:8px 10px;font:inherit;font-size:14px}
+.ix-leagues{columns:3 240px;font-size:14px}.ix-leagues label{display:flex;gap:8px;align-items:baseline;break-inside:avoid;padding:3px 0}.ix-leagues input,.ix-c{width:auto!important;margin:0!important}
+.ix-log{font-size:13px;color:var(--ink-2)}
+[hidden]{display:none!important}
+</style>
+<section class="sec"><div class="wrap">
+<div class="head"><h2>Volta Intelligence: player database.</h2>
+<p class="lede">Search every player in the leagues we track, compare them side by side, and keep shortlists with notes. Data comes from Sportmonks, plus any files we import from Comparisonator.</p></div>
+<div class="ix-tabs" role="tablist">
+<button role="tab" data-tab="players" aria-selected="true">Players</button>
+<button role="tab" data-tab="shortlist" aria-selected="false">Shortlists</button>
+<button role="tab" data-tab="imports" aria-selected="false">Imported data</button>
+<button role="tab" data-tab="data" aria-selected="false">Data and updates</button>
+</div>
+
+<div data-panel="players">
+<div class="notice" id="ix-empty" hidden><b>No player data yet.</b><p id="ix-empty-msg">Once the Sportmonks token is added on Vercel, open "Data and updates" and press "Update data".</p></div>
+<form class="ix-filters" id="ix-f">
+<label>Search<input name="q" placeholder="Player or club name"></label>
+<label>Position<select name="pos"><option value="">Any</option><option>Goalkeeper</option><option>Defender</option><option>Midfielder</option><option>Attacker</option></select></label>
+<label>League<select name="league" id="ix-league"><option value="">Any</option></select></label>
+<label>Nationality<select name="nat" id="ix-nat"><option value="">Any</option></select></label>
+<label>Age from<input name="age_min" type="number" min="14" max="45" placeholder="16"></label>
+<label>Age to<input name="age_max" type="number" min="14" max="45" placeholder="35"></label>
+<label>Min. minutes<input name="min_minutes" type="number" min="0" step="90" placeholder="0"></label>
+<input type="hidden" name="sort" value="rating">
+</form>
+<p class="ix-status" id="ix-count"></p>
+<div class="ix-scroll"><table class="ix"><thead><tr>
+<th></th><th data-s="name">Player</th><th>Club</th><th>Position</th><th data-s="age" class="n">Age</th><th class="n">Apps</th><th data-s="minutes" class="n">Minutes</th>
+<th data-s="goals" class="n">Goals</th><th data-s="assists" class="n">Assists</th><th data-s="ga90" class="n">G+A per 90</th><th data-s="rating" class="n">Rating</th>
+</tr></thead><tbody id="ix-rows"></tbody></table></div>
+<div class="ix-cmp" id="ix-cmp" hidden></div>
+</div>
+
+<div data-panel="shortlist" hidden><div class="ix-list" id="ix-short"><p class="mute">Loading…</p></div></div>
+
+<div data-panel="imports" hidden>
+<div class="ix-cmp" style="margin-top:0">
+<h3>Import a file</h3>
+<p class="mute">Upload an Excel or CSV export, for example from Comparisonator. The first row must be the column names. We look for a column called Player (or Name) and one called Team (or Club) to match players.</p>
+<div class="ix-row"><label>Source<select id="ix-src"><option>Comparisonator</option><option>Wyscout</option><option>Other</option></select></label>
+<label>File<input type="file" id="ix-file" accept=".csv,.xlsx,.xls"></label><button class="btn" id="ix-up" type="button">Import</button></div>
+<p class="ix-status" id="ix-upmsg" style="margin-top:10px"></p>
+</div>
+<div class="ix-row" style="margin:20px 0 10px"><label>Search imported rows<input id="ix-iq" placeholder="Player or team"></label></div>
+<div id="ix-files" class="ix-status"></div>
+<div class="ix-scroll"><table class="ix" id="ix-itab"><thead></thead><tbody></tbody></table></div>
+</div>
+
+<div data-panel="data" hidden>
+<div class="ix-kv" id="ix-counts"></div>
+<div class="notice" id="ix-token" hidden><b>Sportmonks is not connected yet.</b><p>Add the API token on Vercel (project volta-group, Settings, Environment Variables, name SPORTMONKS_API_TOKEN), then redeploy. "Update data" will then work.</p></div>
+<div class="ix-row"><button class="btn" id="ix-sync" type="button">Update data</button><span class="ix-status" id="ix-syncmsg"></span></div>
+<p class="mute" style="font-size:14px">Leagues and teams refresh weekly, squads and player stats daily. A full first load takes a while because Sportmonks allows a set number of requests an hour. If it stops at the limit, press the button again later and it carries on from where it stopped.</p>
+<h3 style="margin-top:24px">Leagues we track</h3><p class="mute" style="font-size:14px">Untick a league to leave it out of searches and updates.</p>
+<div class="ix-leagues" id="ix-lg"></div>
+<h3 style="margin-top:24px">Recent updates</h3><div class="ix-log" id="ix-log"></div>
+</div>
+</div></section>
+
+<aside class="ix-drawer" id="ix-dr" aria-label="Player profile"><button class="x" type="button" aria-label="Close" id="ix-close">×</button><div id="ix-dbody"></div></aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script>
+(function(){
+var $=function(s,e){return (e||document).querySelector(s)},$$=function(s,e){return [].slice.call((e||document).querySelectorAll(s))};
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function num(v,d){return v==null||v===''?'–':(d?Number(v).toFixed(d):Number(v).toLocaleString('en-GB'));}
+function api(u,body){return fetch(u,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{credentials:'same-origin'})
+ .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j;});});}
+var me='';try{me=localStorage.getItem('ix-me')||'';}catch(e){}
+var rows=[],cmp=[],meta=null;
+
+// Tabs
+$$('.ix-tabs button').forEach(function(b){b.onclick=function(){
+ $$('.ix-tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b);});
+ $$('[data-panel]').forEach(function(p){p.hidden=p.dataset.panel!==b.dataset.tab;});
+ if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
+};});
+
+// Search
+var t;function search(){clearTimeout(t);t=setTimeout(function(){
+ var f=new FormData($('#ix-f')),p=new URLSearchParams();f.forEach(function(v,k){if(v!=='')p.set(k,v);});
+ $('#ix-count').textContent='Searching…';
+ api('/api/intel?'+p.toString()).then(function(j){rows=j;draw();}).catch(function(){$('#ix-count').textContent='The database could not be reached. Try again in a moment.';});
+},250);}
+function draw(){
+ $('#ix-count').textContent=rows.length?(rows.length+(rows.length>=100?'+':'')+' players, current season. Click a player for the full profile, tick up to 3 to compare.'):'No players match these filters.';
+ $('#ix-rows').innerHTML=rows.map(function(r,i){
+  return '<tr data-i="'+i+'"><td><input type="checkbox" class="ix-c" data-id="'+r.id+'" aria-label="Compare '+esc(r.name)+'"'+(cmp.indexOf(r.id)>-1?' checked':'')+'></td>'
+  +'<td><div class="ix-p"><img src="'+esc(r.image||'')+'" alt="" loading="lazy"><div>'+(r.shortlisted?'<span class="ix-star" title="On a shortlist">★ </span>':'')+'<b>'+esc(r.display_name||r.name)+'</b><small>'+(r.nationality_image?'<img class="ix-badge" src="'+esc(r.nationality_image)+'" alt="">':'')+esc(r.nationality||'')+'</small></div></div></td>'
+  +'<td>'+(r.team_image?'<img class="ix-badge" src="'+esc(r.team_image)+'" alt="">':'')+esc(r.team||'')+'<small style="display:block;color:var(--ink-2)">'+esc(r.league||'')+'</small></td>'
+  +'<td>'+esc(r.position||'')+'</td><td class="n">'+num(r.age)+'</td><td class="n">'+num(r.apps)+'</td><td class="n">'+num(r.minutes)+'</td><td class="n">'+num(r.goals)+'</td><td class="n">'+num(r.assists)+'</td><td class="n">'+num(r.ga90,2)+'</td><td class="n">'+num(r.rating,2)+'</td></tr>';
+ }).join('');
+}
+$('#ix-f').addEventListener('input',search);
+$$('th[data-s]').forEach(function(th){th.onclick=function(){$('#ix-f').sort.value=th.dataset.s;search();};});
+$('#ix-rows').addEventListener('click',function(e){
+ if(e.target.classList.contains('ix-c')){var id=+e.target.dataset.id;var k=cmp.indexOf(id);
+  if(k>-1)cmp.splice(k,1);else{if(cmp.length>=3){e.target.checked=false;return;}cmp.push(id);} compare();return;}
+ var tr=e.target.closest('tr');if(tr)openPlayer(rows[+tr.dataset.i].id);
+});
+
+// Compare
+var CM=[['Minutes','minutes'],['Goals','goals'],['Assists','assists'],['Rating','rating',2],['Key passes','key_passes'],['Pass accuracy %','pass_pct',1],['Tackles','tackles'],['Interceptions','interceptions'],['Duels won','duels_won'],['Dribbles','dribbles']];
+function compare(){
+ var box=$('#ix-cmp');if(cmp.length<2){box.hidden=true;return;}
+ Promise.all(cmp.map(function(id){return api('/api/intel?view=player&id='+id);})).then(function(ps){
+  var cur=ps.map(function(p){return p.seasons[0]||{};});
+  var h='<h3>Compare</h3><div class="ix-bar" style="--c:'+ps.length+'"><span></span>'+ps.map(function(p){return '<b>'+esc(p.player.display_name||p.player.name)+'</b>';}).join('')+'</div>';
+  CM.forEach(function(m){var vals=cur.map(function(s){return s[m[1]]==null?null:Number(s[m[1]]);});var mx=Math.max.apply(null,vals.map(function(v){return v||0;}));
+   h+='<div class="ix-bar" style="--c:'+ps.length+'"><span>'+m[0]+'</span>'+vals.map(function(v){return '<span class="v'+(v!=null&&mx>0&&v===mx?' ix-best':'')+'"><i><b style="width:'+(mx>0&&v?Math.round(v/mx*100):0)+'%"></b></i><em>'+num(v,m[2])+'</em></span>';}).join('')+'</div>';});
+  h+='<p class="mute" style="font-size:13px;margin-top:10px">Current season totals. Bold is the highest.</p><button class="btn ghost" type="button" id="ix-clr">Clear comparison</button>';
+  box.innerHTML=h;box.hidden=false;$('#ix-clr').onclick=function(){cmp=[];box.hidden=true;draw();};
+ });
+}
+
+// Player profile
+function openPlayer(id){
+ $('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';$('#ix-dr').classList.add('open');
+ api('/api/intel?view=player&id='+id).then(function(j){
+  var p=j.player,s=j.seasons[0]||{},age=p.dob?Math.floor((Date.now()-new Date(p.dob))/31557600000):null;
+  var h='<div class="ix-head"><img src="'+esc(p.image||'')+'" alt=""><div><h3 style="margin:0">'+esc(p.display_name||p.name)+'</h3><p class="mute" style="margin:4px 0 0">'
+   +esc(p.name)+'<br>'+[s.position,age!=null?age+' years old':'',p.nationality,p.height?p.height+' cm':''].filter(Boolean).map(esc).join(' · ')+'</p></div></div>';
+  h+='<div class="ix-kv"><div><b>'+num(s.apps)+'</b><span>Appearances</span></div><div><b>'+num(s.minutes)+'</b><span>Minutes</span></div><div><b>'+num(s.goals)+' / '+num(s.assists)+'</b><span>Goals / assists</span></div><div><b>'+num(s.rating,2)+'</b><span>Average rating</span></div></div>';
+  h+='<h4>Seasons</h4><div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Season</th><th>Club</th><th class="n">Apps</th><th class="n">Mins</th><th class="n">G</th><th class="n">A</th><th class="n">Rating</th></tr></thead><tbody>'
+   +j.seasons.map(function(x){return '<tr><td>'+esc(x.season_name||'')+'<small style="display:block;color:var(--ink-2)">'+esc(x.league||'')+'</small></td><td>'+esc(x.team||'')+'</td><td class="n">'+num(x.apps)+'</td><td class="n">'+num(x.minutes)+'</td><td class="n">'+num(x.goals)+'</td><td class="n">'+num(x.assists)+'</td><td class="n">'+num(x.rating,2)+'</td></tr>';}).join('')+'</tbody></table></div>';
+  var more=[['Key passes','key_passes'],['Pass accuracy %','pass_pct',1],['Tackles','tackles'],['Interceptions','interceptions'],['Duels won','duels_won'],['Dribbles','dribbles'],['Yellow cards','yellow'],['Red cards','red'],['Clean sheets','clean_sheets'],['Saves','saves']];
+  h+='<h4 style="margin-top:18px">This season in detail</h4><div class="ix-kv">'+more.map(function(m){return '<div><b>'+num(s[m[1]],m[2])+'</b><span>'+m[0]+'</span></div>';}).join('')+'</div>';
+  if(j.imports.length){h+='<h4>Imported data</h4>'+j.imports.map(function(r){return '<details style="margin:6px 0"><summary>'+esc(r.source)+' · '+esc(r.file_name||'')+'</summary><div class="ix-kv">'
+   +Object.keys(r.data).slice(0,40).map(function(k){return '<div><b style="font-size:15px">'+esc(r.data[k])+'</b><span>'+esc(k)+'</span></div>';}).join('')+'</div></details>';}).join('');}
+  h+='<h4 style="margin-top:18px">Shortlist</h4>'+(j.shortlist.length?j.shortlist.map(function(x){return '<p style="font-size:14px">On <b>'+esc(x.list)+'</b> ('+esc(x.status)+')'+(x.added_by?' by '+esc(x.added_by):'')+(x.note?': '+esc(x.note):'')+'</p>';}).join(''):'')
+   +'<form id="ix-add" class="ix-row"><label>List<input name="list" value="Main" maxlength="60" style="width:130px"></label><label>Your name<input name="added_by" value="'+esc(me)+'" maxlength="60" style="width:130px"></label>'
+   +'<label style="flex:1 1 100%">Note<textarea name="note" rows="2" maxlength="2000" style="width:100%"></textarea></label><button class="btn" type="submit">Add to shortlist</button></form>';
+  $('#ix-dbody').innerHTML=h;
+  $('#ix-add').onsubmit=function(e){e.preventDefault();var f=e.target,b=f.querySelector('button');me=f.added_by.value;try{localStorage.setItem('ix-me',me);}catch(_){}
+   b.textContent='Saving…';api('/api/intel',{action:'shortlist_add',player_id:p.id,player_name:p.display_name||p.name,list:f.list.value,note:f.note.value,added_by:me})
+   .then(function(){b.textContent='Added';var r=rows.find(function(x){return x.id===p.id;});if(r){r.shortlisted=true;draw();}}).catch(function(){b.textContent='Not saved, retry';});};
+ }).catch(function(){$('#ix-dbody').innerHTML='<p>This profile could not load.</p>';});
+}
+$('#ix-close').onclick=function(){$('#ix-dr').classList.remove('open');};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')$('#ix-dr').classList.remove('open');});
+
+// Shortlists
+function loadShort(){api('/api/intel?view=shortlist').then(function(j){
+ var L=$('#ix-short');if(!j.length){L.innerHTML='<div class="notice"><b>No one on a shortlist yet.</b><p>Open any player and press "Add to shortlist".</p></div>';return;}
+ var by={};j.forEach(function(r){(by[r.list]=by[r.list]||[]).push(r);});
+ L.innerHTML=Object.keys(by).map(function(k){return '<h3>'+esc(k)+' ('+by[k].length+')</h3>'+by[k].map(function(r){
+  return '<form class="card ix-row" data-id="'+r.id+'"><div style="flex:1 1 220px">'+(r.player_id?'<a href="#" data-p="'+r.player_id+'"><b>'+esc(r.player_name)+'</b></a>':'<b>'+esc(r.player_name)+'</b>')
+  +'<small style="display:block;color:var(--ink-2)">'+esc([r.team,r.nationality].filter(Boolean).join(' · '))+(r.added_by?' · added by '+esc(r.added_by):'')+'</small></div>'
+  +'<label>Status<select name="status">'+['watching','contacted','trial','signed','dropped'].map(function(x){return '<option'+(x===r.status?' selected':'')+'>'+x+'</option>';}).join('')+'</select></label>'
+  +'<label>List<input name="list" value="'+esc(r.list)+'" maxlength="60" style="width:120px"></label><label style="flex:2 1 260px">Note<input name="note" value="'+esc(r.note||'')+'" maxlength="2000" style="width:100%"></label>'
+  +'<button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-rm="1">Remove</button></form>';}).join('');}).join('');
+}).catch(function(){$('#ix-short').innerHTML='<p>Shortlists could not load.</p>';});}
+$('#ix-short').addEventListener('submit',function(e){e.preventDefault();var f=e.target,b=f.querySelector('button[type=submit]');b.textContent='Saving…';
+ api('/api/intel',{action:'shortlist_update',id:f.dataset.id,status:f.status.value,list:f.list.value,note:f.note.value}).then(function(){b.textContent='Saved';setTimeout(loadShort,600);}).catch(function(){b.textContent='Not saved, retry';});});
+$('#ix-short').addEventListener('click',function(e){
+ if(e.target.dataset.p){e.preventDefault();openPlayer(+e.target.dataset.p);}
+ if(e.target.dataset.rm){var f=e.target.closest('form');e.target.textContent='Removing…';api('/api/intel',{action:'shortlist_remove',id:f.dataset.id}).then(loadShort);}});
+
+// Imports
+function loadImports(){var q=$('#ix-iq').value;api('/api/intel?view=imports'+(q?'&q='+encodeURIComponent(q):'')).then(function(j){
+ $('#ix-files').innerHTML=j.files.length?'Files imported: '+j.files.map(function(f){return esc(f.source)+' · '+esc(f.file_name||'')+' ('+f.rows+' rows) <a href="#" data-del="'+esc(f.source)+'" data-file="'+esc(f.file_name||'')+'">delete</a>';}).join(' &nbsp;|&nbsp; '):'No files imported yet.';
+ var cols=[];j.rows.forEach(function(r){Object.keys(r.data).forEach(function(k){if(cols.indexOf(k)<0&&cols.length<14)cols.push(k);});});
+ $('#ix-itab thead').innerHTML='<tr><th>Source</th>'+cols.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr>';
+ $('#ix-itab tbody').innerHTML=j.rows.map(function(r){return '<tr><td>'+esc(r.source)+'</td>'+cols.map(function(c){return '<td>'+esc(r.data[c])+'</td>';}).join('')+'</tr>';}).join('');
+});}
+var it;$('#ix-iq').addEventListener('input',function(){clearTimeout(it);it=setTimeout(loadImports,300);});
+$('#ix-files').addEventListener('click',function(e){var a=e.target;if(!a.dataset.del)return;e.preventDefault();
+ if(!confirm('Delete all rows from '+(a.dataset.file||a.dataset.del)+'?'))return;api('/api/intel',{action:'import_delete',source:a.dataset.del,file_name:a.dataset.file}).then(loadImports);});
+function pick(o,names){var k=Object.keys(o).find(function(k){return names.indexOf(k.trim().toLowerCase())>-1;});return k?String(o[k]):'';}
+$('#ix-up').onclick=function(){
+ var file=$('#ix-file').files[0],msg=$('#ix-upmsg');if(!file){msg.textContent='Choose a file first.';return;}
+ if(!window.XLSX){msg.textContent='The file reader is still loading, try again in a second.';return;}
+ msg.textContent='Reading '+file.name+'…';
+ file.arrayBuffer().then(function(buf){
+  var wb=XLSX.read(buf,{type:'array'}),data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  if(!data.length){msg.textContent='That file has no rows.';return;}
+  var out=data.map(function(o){return {__player:pick(o,['player','name','player name','full name']),__team:pick(o,['team','club','team name','current team']),data:o};});
+  var src=$('#ix-src').value,i=0,done=0;
+  (function next(){var chunk=out.slice(i,i+500);if(!chunk.length){msg.textContent='Imported '+done+' rows from '+file.name+'.';loadImports();return;}
+   api('/api/intel',{action:'import',source:src,file_name:file.name,offset:i,rows:chunk}).then(function(r){done+=r.rows;i+=500;msg.textContent='Imported '+done+' of '+out.length+'…';next();})
+   .catch(function(){msg.textContent='Import stopped after '+done+' rows. Try again.';});})();
+ }).catch(function(){msg.textContent='That file could not be read. Save it as .xlsx or .csv and try again.';});
+};
+
+// Data and updates
+function loadMeta(){return api('/api/intel?view=meta').then(function(j){meta=j;
+ var c=j.counts;$('#ix-counts').innerHTML=[['Players',c.players],['Clubs',c.teams],['Leagues tracked',c.leagues],['On shortlists',c.shortlisted]].map(function(x){return '<div><b>'+num(x[1])+'</b><span>'+x[0]+'</span></div>';}).join('');
+ $('#ix-token').hidden=j.token;
+ $('#ix-lg').innerHTML=j.leagues.length?j.leagues.map(function(l){return '<label><input type="checkbox" data-l="'+l.id+'"'+(l.tracked?' checked':'')+'> '+esc(l.name)+' <span class="mute">'+esc(l.country||'')+(l.teams?' · '+l.synced+'/'+l.teams+' clubs':'')+'</span></label>';}).join(''):'<p class="mute">Leagues appear after the first update.</p>';
+ $('#ix-log').innerHTML=j.log.map(function(x){return '<div>'+new Date(x.at).toLocaleString('en-GB')+' · '+esc(x.step)+': '+esc(x.detail)+'</div>';}).join('');
+ fill(j);return j;});}
+function fill(j){
+ var ls=$('#ix-league'),cur=ls.value;ls.innerHTML='<option value="">Any</option>'+j.leagues.filter(function(l){return l.tracked;}).map(function(l){return '<option value="'+l.id+'">'+esc(l.name)+(l.country?' ('+esc(l.country)+')':'')+'</option>';}).join('');ls.value=cur;
+ var ns=$('#ix-nat'),cn=ns.value;ns.innerHTML='<option value="">Any</option>'+j.nationalities.map(function(n){return '<option>'+esc(n.n)+'</option>';}).join('');ns.value=cn;
+ var e=!j.counts.players;$('#ix-empty').hidden=!e;if(e&&!j.token)$('#ix-empty-msg').textContent='Sportmonks is not connected yet. Once the API token is added on Vercel, open "Data and updates" and press "Update data".';
+}
+$('#ix-lg').addEventListener('change',function(e){var l=+e.target.dataset.l;api('/api/intel-sync',{step:'track',league_id:l,tracked:e.target.checked});});
+$('#ix-sync').onclick=function(){
+ var b=this,m=$('#ix-syncmsg');b.disabled=true;
+ function run(step,label){m.textContent=label;return api('/api/intel-sync',{step:step});}
+ function loop(step,label){return run(step,label).then(function(r){if(!r.done){m.textContent=label+' '+r.remaining+' left…';return loop(step,label);}return r;});}
+ run('leagues','Loading leagues…').then(function(){return loop('teams','Loading clubs:');}).then(function(){return loop('squads','Loading squads and player stats: clubs');})
+ .then(function(){m.textContent='Up to date.';loadMeta();search();})
+ .catch(function(e){m.textContent=(e&&e.error)||'The update stopped. Press the button again to carry on.';loadMeta();})
+ .then(function(){b.disabled=false;});
+};
+
+loadMeta().then(search).catch(search);
+})();
+</script>
+</body></html>

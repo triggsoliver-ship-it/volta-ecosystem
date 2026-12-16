@@ -23,5 +23,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/intel-sync.js": {
+      "maxDuration": 60
+    }
+  }
 }

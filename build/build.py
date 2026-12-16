@@ -148,7 +148,7 @@ def hub_public():
     h += contact_section(k, "Get in touch.", "For clubs, academies, partners and general enquiries. For assessments, use the Team Volta form or apply directly at showcasetrials.football.",
                          ["General enquiry", "Club or academy", "Partnership or sponsorship", "Media", "Other"])
     h += footer(k, links, "Volta Sports brings together player development, athlete management and football advisory under one set of values.")
-    write(k, h, protect=["/partners", "/partners/:path*", "/api/inbox", "/api/partner"])
+    write(k, h, protect=["/partners", "/partners/:path*", "/api/inbox", "/api/partner", "/api/intel", "/api/intel-sync"])
 
 
 # =================================================================== PARTNER HUB (private)
@@ -162,7 +162,7 @@ def hub_partners():
 <div><p class="kicker">Partner hub · private</p>
 <h1>The whole of Volta, for partners.</h1>
 <p class="lede" style="margin-top:26px">The strategy, the full ecosystem, the showcase archive with footage, the player review and the enquiries inbox. Not linked from any public site and not indexed by search engines.</p>
-<div class="cta"><a class="btn" href="/partners/inbox">Open the enquiries inbox</a><a class="btn ghost" href="#ecosystem">See all six sites</a></div></div>
+<div class="cta"><a class="btn" href="/partners/intelligence">Open the player database</a><a class="btn ghost" href="/partners/inbox">Open the enquiries inbox</a><a class="btn ghost" href="#ecosystem">See all six sites</a></div></div>
 {v_mark(G['accent'], 'mark', 300, 'big')}
 </div></section>
 """
@@ -199,6 +199,7 @@ def hub_partners():
 <section class="sec" id="tools"><div class="wrap">
 <div class="head"><p class="kicker">Tools</p><h2>What partners can use today.</h2></div>
 <div class="grid g3">
+<div class="cell"><h3>Player database</h3><p>Volta Intelligence: search players across the leagues we track, compare them, and keep shortlists with notes.</p><p style="margin-top:12px"><a href="/partners/intelligence">Open the player database</a></p></div>
 <div class="cell"><h3>Enquiries inbox</h3><p>Every enquiry from every Volta site, in one list, organised by division, with status, owner and notes.</p><p style="margin-top:12px"><a href="/partners/inbox">Open the inbox</a></p></div>
 <div class="cell"><h3>Launch roadmap</h3><p>Roadmap v2 answers the October partner feedback and sets out the January mandate pilot. It is circulated to partners directly rather than hosted here.</p></div>
 <div class="cell"><h3>Partner previews</h3><p><a href="{I['url']}/">Volta Intelligence ↗</a> (unlisted) and <a href="{A['url']}/">Volta Africa ↗</a> (same partner password).</p></div>
@@ -298,6 +299,22 @@ load();
 </script>
 </body></html>"""
     write(k, h, path="partners/inbox/index.html")
+
+
+def intel_page():
+    k = "volta-group"
+    d = os.path.join(os.path.dirname(__file__), "intel")
+    h = head(k, "Volta player database", "Private Volta Intelligence player database.", path="/partners/intelligence", noindex=True)
+    h += header(k, [("/partners", "Partner hub"), ("/partners/inbox", "Inbox")], home="/partners").replace('<a class="btn" href="#contact">Get in touch</a>', "")
+    h += open(os.path.join(d, "page.html")).read()
+    write(k, h, path="partners/intelligence/index.html")
+    for f in ("intel.js", "intel-sync.js", "_intel_db.js"):
+        shutil.copy(os.path.join(d, f), os.path.join(OUT, k, "api", f))
+    vj = os.path.join(OUT, k, "vercel.json")
+    import json as _j
+    cfg = _j.load(open(vj))
+    cfg["functions"] = {"api/intel-sync.js": {"maxDuration": 60}}
+    open(vj, "w").write(_j.dumps(cfg, indent=2))
 
 
 API_DB = r"""// Shared database helper. Enquiries live in the Neon Postgres database "volta-enquiries-db"
@@ -856,6 +873,7 @@ if __name__ == "__main__":
     open(os.path.join(OUT, "volta-group", "api", "enquiry.js"), "w").write(API_ENQUIRY)
     open(os.path.join(OUT, "volta-group", "api", "_db.js"), "w").write(API_DB)
     open(os.path.join(OUT, "volta-group", "api", "partner.js"), "w").write(API_PARTNER)
+    intel_page()
     os.remove(os.path.join(OUT, "volta-group", "api", ".keep"))
     team(); management(); consultancy(); intelligence(); africa()
     topic_pages()
