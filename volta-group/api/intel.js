@@ -21,9 +21,9 @@ export async function GET(request) {
         (select count(*)::int from intel_teams) teams, (select count(*)::int from intel_leagues where tracked) leagues,
         (select count(*)::int from intel_shortlist) shortlisted, (select count(*)::int from intel_imports) imported,
         (select max(synced_at) from intel_team_seasons) last_sync`;
-      const leagues = await sql`select l.id, l.name, l.country, l.image, l.season_name, l.tracked,
-        (select count(*)::int from intel_team_seasons ts where ts.league_id = l.id and ts.season_id = l.current_season_id) teams,
-        (select count(*)::int from intel_team_seasons ts where ts.league_id = l.id and ts.season_id = l.current_season_id and ts.synced_at is not null) synced
+      const leagues = await sql`select l.id, l.name, l.country, l.image, coalesce(l.data_season_name, l.season_name) season_name, l.tracked,
+        (select count(*)::int from intel_team_seasons ts where ts.league_id = l.id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)) teams,
+        (select count(*)::int from intel_team_seasons ts where ts.league_id = l.id and ts.season_id = coalesce(l.data_season_id, l.current_season_id) and ts.synced_at is not null) synced
         from intel_leagues l order by l.country nulls last, l.name`;
       const log = await sql`select at, step, detail from intel_sync_log order by id desc limit 12`;
       const nats = await sql`select nationality n, count(*)::int c from intel_players where nationality is not null group by 1 order by 1`;
@@ -70,7 +70,7 @@ export async function GET(request) {
     const minMins = int(q.get('min_minutes'), 0);
     const sort = SORTS[q.get('sort')] || SORTS.rating;
     const limit = Math.min(int(q.get('limit'), 100), 300);
-    const where = ['l.tracked', 'ps.season_id = l.current_season_id', `coalesce(ps.minutes, 0) >= $1`,
+    const where = ['l.tracked', 'ps.season_id = coalesce(l.data_season_id, l.current_season_id)', `coalesce(ps.minutes, 0) >= $1`,
       `(p.dob is null or extract(year from age(p.dob)) between $2 and $3)`];
     const params = [minMins, ageMin, ageMax];
     if (term) { params.push('%' + term + '%'); where.push(`(lower(p.name) like $${params.length} or lower(coalesce(p.display_name, '')) like $${params.length} or lower(t.name) like $${params.length})`); }
@@ -80,7 +80,7 @@ export async function GET(request) {
     const text = `select p.id, p.name, p.display_name, p.image, p.dob, extract(year from age(p.dob))::int age, p.nationality, p.nationality_image,
         ps.position, ps.apps, ps.starts, ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, ps.xg,
         case when ps.minutes >= 90 then round((coalesce(ps.goals, 0) + coalesce(ps.assists, 0)) * 90.0 / ps.minutes, 2) end ga90,
-        t.name team, t.image team_image, l.name league, l.id league_id,
+        t.name team, t.image team_image, l.name league, l.id league_id, coalesce(l.data_season_name, l.season_name) season,
         exists (select 1 from intel_shortlist s where s.player_id = p.id) shortlisted
       from intel_player_seasons ps join intel_players p on p.id = ps.player_id
       join intel_leagues l on l.id = ps.league_id left join intel_teams t on t.id = ps.team_id

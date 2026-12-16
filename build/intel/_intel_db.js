@@ -9,6 +9,8 @@ export function ensureIntel() {
         id int primary key, name text not null, country text, image text, sub_type text,
         current_season_id int, season_name text, tracked boolean not null default true,
         teams_synced_at timestamptz, updated_at timestamptz not null default now())`;
+      await sql`alter table intel_leagues add column if not exists data_season_id int`;
+      await sql`alter table intel_leagues add column if not exists data_season_name text`;
       await sql`create table if not exists intel_teams (
         id int primary key, name text not null, short_code text, image text, updated_at timestamptz not null default now())`;
       await sql`create table if not exists intel_team_seasons (

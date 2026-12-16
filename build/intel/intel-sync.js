@@ -66,25 +66,37 @@ async function stepLeagues() {
 }
 
 async function stepTeams() {
-  const todo = await sql`select id, current_season_id from intel_leagues
-    where tracked and current_season_id is not null and (teams_synced_at is null or teams_synced_at < now() - interval '7 days')
+  const todo = await sql`select id, current_season_id, season_name from intel_leagues
+    where tracked and current_season_id is not null and (data_season_id is null or teams_synced_at is null or teams_synced_at < now() - interval '7 days')
     order by teams_synced_at nulls first limit 8`;
   for (const l of todo) {
-    const teams = await all('/teams/seasons/' + l.current_season_id);
+    // Use the current season; if it has no clubs yet (season not started), fall back to the latest earlier season.
+    let seasonId = l.current_season_id, seasonName = l.season_name;
+    let teams = await all('/teams/seasons/' + seasonId);
+    if (!teams.length) {
+      const lj = await sm('/leagues/' + l.id, { include: 'seasons' });
+      const prev = ((lj.data && lj.data.seasons) || []).filter((x) => x.id !== l.current_season_id && x.starting_at)
+        .sort((a, b) => String(b.starting_at).localeCompare(String(a.starting_at))).slice(0, 2);
+      for (const ps of prev) {
+        teams = await all('/teams/seasons/' + ps.id);
+        if (teams.length) { seasonId = ps.id; seasonName = ps.name; break; }
+      }
+    }
     const t = teams.map((x) => ({ id: x.id, name: x.name, short_code: x.short_code || null, image: x.image_path || null }));
     if (t.length) {
       await sql`insert into intel_teams (id, name, short_code, image)
         select * from json_to_recordset(${JSON.stringify(t)}::json) as x(id int, name text, short_code text, image text)
         on conflict (id) do update set name = excluded.name, short_code = excluded.short_code, image = excluded.image, updated_at = now()`;
-      const ts = t.map((x) => ({ team_id: x.id, season_id: l.current_season_id, league_id: l.id }));
+      const ts = t.map((x) => ({ team_id: x.id, season_id: seasonId, league_id: l.id }));
       await sql`insert into intel_team_seasons (team_id, season_id, league_id)
         select * from json_to_recordset(${JSON.stringify(ts)}::json) as x(team_id int, season_id int, league_id int)
         on conflict (team_id, season_id) do update set league_id = excluded.league_id`;
     }
-    await sql`update intel_leagues set teams_synced_at = now() where id = ${l.id}`;
+    await sql`update intel_leagues set teams_synced_at = now(), data_season_id = ${t.length ? seasonId : l.current_season_id},
+      data_season_name = ${t.length ? seasonName : l.season_name} where id = ${l.id}`;
   }
   const [{ n }] = await sql`select count(*)::int n from intel_leagues
-    where tracked and current_season_id is not null and (teams_synced_at is null or teams_synced_at < now() - interval '7 days')`;
+    where tracked and current_season_id is not null and (data_season_id is null or teams_synced_at is null or teams_synced_at < now() - interval '7 days')`;
   await log('teams', todo.length + ' leagues, ' + n + ' left');
   return { done: n === 0, processed: todo.length, remaining: n };
 }
@@ -133,7 +145,7 @@ async function squad(ts) {
 
 async function stepSquads() {
   const todo = await sql`select ts.team_id, ts.season_id, ts.league_id from intel_team_seasons ts
-    join intel_leagues l on l.id = ts.league_id and l.tracked and l.current_season_id = ts.season_id
+    join intel_leagues l on l.id = ts.league_id and l.tracked and coalesce(l.data_season_id, l.current_season_id) = ts.season_id
     where ts.synced_at is null or ts.synced_at < now() - interval '20 hours'
     order by ts.synced_at nulls first limit 12`;
   let players = 0;
@@ -142,7 +154,7 @@ async function stepSquads() {
     players += res.reduce((a, b) => a + b, 0);
   }
   const [{ n }] = await sql`select count(*)::int n from intel_team_seasons ts
-    join intel_leagues l on l.id = ts.league_id and l.tracked and l.current_season_id = ts.season_id
+    join intel_leagues l on l.id = ts.league_id and l.tracked and coalesce(l.data_season_id, l.current_season_id) = ts.season_id
     where ts.synced_at is null or ts.synced_at < now() - interval '20 hours'`;
   await log('squads', todo.length + ' teams, ' + players + ' players, ' + n + ' left');
   return { done: n === 0, processed: todo.length, players, remaining: n };

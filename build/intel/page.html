@@ -115,11 +115,11 @@ var t;function search(){clearTimeout(t);t=setTimeout(function(){
  api('/api/intel?'+p.toString()).then(function(j){rows=j;draw();}).catch(function(){$('#ix-count').textContent='The database could not be reached. Try again in a moment.';});
 },250);}
 function draw(){
- $('#ix-count').textContent=rows.length?(rows.length+(rows.length>=100?'+':'')+' players, current season. Click a player for the full profile, tick up to 3 to compare.'):'No players match these filters.';
+ $('#ix-count').textContent=rows.length?(rows.length+(rows.length>=100?'+':'')+' players, latest season of each league. Click a player for the full profile, tick up to 3 to compare.'):'No players match these filters.';
  $('#ix-rows').innerHTML=rows.map(function(r,i){
   return '<tr data-i="'+i+'"><td><input type="checkbox" class="ix-c" data-id="'+r.id+'" aria-label="Compare '+esc(r.name)+'"'+(cmp.indexOf(r.id)>-1?' checked':'')+'></td>'
   +'<td><div class="ix-p"><img src="'+esc(r.image||'')+'" alt="" loading="lazy"><div>'+(r.shortlisted?'<span class="ix-star" title="On a shortlist">★ </span>':'')+'<b>'+esc(r.display_name||r.name)+'</b><small>'+(r.nationality_image?'<img class="ix-badge" src="'+esc(r.nationality_image)+'" alt="">':'')+esc(r.nationality||'')+'</small></div></div></td>'
-  +'<td>'+(r.team_image?'<img class="ix-badge" src="'+esc(r.team_image)+'" alt="">':'')+esc(r.team||'')+'<small style="display:block;color:var(--ink-2)">'+esc(r.league||'')+'</small></td>'
+  +'<td>'+(r.team_image?'<img class="ix-badge" src="'+esc(r.team_image)+'" alt="">':'')+esc(r.team||'')+'<small style="display:block;color:var(--ink-2)">'+esc(r.league||'')+(r.season?' · '+esc(r.season):'')+'</small></td>'
   +'<td>'+esc(r.position||'')+'</td><td class="n">'+num(r.age)+'</td><td class="n">'+num(r.apps)+'</td><td class="n">'+num(r.minutes)+'</td><td class="n">'+num(r.goals)+'</td><td class="n">'+num(r.assists)+'</td><td class="n">'+num(r.ga90,2)+'</td><td class="n">'+num(r.rating,2)+'</td></tr>';
  }).join('');
 }
