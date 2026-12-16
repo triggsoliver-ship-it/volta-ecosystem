@@ -31,7 +31,7 @@ async function all(path, params = {}) {
   for (;;) {
     const j = await sm(path, { ...params, per_page: 50, page });
     out = out.concat(j.data || []);
-    if (!j.pagination || !j.pagination.has_more || page >= 40) return out;
+    if (!j.pagination || !j.pagination.has_more || page >= 80) return out;
     page++;
   }
 }
