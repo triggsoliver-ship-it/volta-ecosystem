@@ -41,7 +41,30 @@ export async function GET(request) {
       const shortlist = await sql`select * from intel_shortlist where player_id = ${id} order by created_at desc`;
       const imports = await sql`select source, file_name, created_at, data from intel_imports
         where lower(player_name) in (${p.name.toLowerCase()}, ${(p.display_name || p.name).toLowerCase()}) order by created_at desc limit 20`;
-      return json({ player: p, seasons, shortlist, imports });
+      const [meta] = await sql`select * from intel_player_meta where player_id = ${id}`;
+      const cur = seasons.find((x) => x.position) || seasons[0] || {};
+      const targets = meta && meta.target_club_ids && meta.target_club_ids.length
+        ? await sql`select t.id, t.name, (select count(*)::int from intel_contacts c where c.team_id = t.id) contacts from intel_teams t where t.id = any(${meta.target_club_ids})`
+        : [];
+      let suggested = [];
+      if (cur.position) {
+        const [lg] = cur.league_id ? await sql`select country from intel_leagues where id = ${cur.league_id}` : [{}];
+        suggested = await sql`select t.id, t.name, l.name league, l.country, s.n players, cm.needs, cm.relationship,
+            (select count(*)::int from intel_contacts c where c.team_id = t.id) contacts
+          from (select ps.team_id, ps.league_id, count(*)::int n from intel_player_seasons ps
+                join intel_leagues l on l.id = ps.league_id and l.tracked and ps.season_id = coalesce(l.data_season_id, l.current_season_id)
+                where ps.position = ${cur.position} and coalesce(ps.minutes, 0) > 0 group by 1, 2) s
+          join intel_teams t on t.id = s.team_id join intel_leagues l on l.id = s.league_id
+          left join intel_club_meta cm on cm.team_id = t.id
+          where t.id <> ${cur.team_id || 0}
+          order by (cm.needs ilike ${'%' + cur.position + '%'}) desc nulls last,
+            (coalesce(cm.relationship, 'none') <> 'none') desc, (l.id = ${cur.league_id || 0}) desc,
+            (l.country = ${(lg && lg.country) || ''}) desc, s.n asc limit 12`;
+      }
+      const log = await sql`select i.*, c.name contact_name, t.name team_name from intel_interactions i
+        left join intel_contacts c on c.id = i.contact_id left join intel_teams t on t.id = i.team_id
+        where i.player_id = ${id} order by i.at desc limit 30`;
+      return json({ player: p, seasons, shortlist, imports, meta: meta || null, targets, suggested, log });
     }
 
     if (view === 'shortlist') {
@@ -59,6 +82,79 @@ export async function GET(request) {
         : await sql`select id, source, file_name, row_no, player_name, team_name, data, created_at from intel_imports order by created_at desc limit 300`;
       const files = await sql`select source, file_name, count(*)::int rows, max(created_at) at from intel_imports group by 1, 2 order by 4 desc`;
       return json({ rows, files });
+    }
+
+    if (view === 'clubs') {
+      const term = (q.get('q') || '').trim().toLowerCase();
+      const league = int(q.get('league'));
+      const rel = q.get('rel') || '';
+      const where = ['l.tracked'];
+      const params = [];
+      if (term) { params.push('%' + term + '%'); where.push(`lower(t.name) like $${params.length}`); }
+      if (league) { params.push(league); where.push(`l.id = $${params.length}`); }
+      if (rel) { params.push(rel); where.push(`coalesce(cm.relationship, 'none') = $${params.length}`); }
+      const rows = await sql.query(`select t.id, t.name, t.image, l.id league_id, l.name league, l.country, cm.relationship, cm.needs, cm.level,
+          (select count(*)::int from intel_contacts c where c.team_id = t.id) contacts,
+          (select max(i.at) from intel_interactions i where i.team_id = t.id) last_contact
+        from intel_teams t join intel_team_seasons ts on ts.team_id = t.id
+        join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
+        left join intel_club_meta cm on cm.team_id = t.id
+        where ${where.join(' and ')} order by (cm.relationship is not null and cm.relationship <> 'none') desc, l.country, l.name, t.name limit 400`, params);
+      return json(rows);
+    }
+
+    if (view === 'club') {
+      const id = int(q.get('id'));
+      if (!id) return json({ error: 'Bad request' }, 400);
+      const [team] = await sql`select t.*, l.id league_id, l.name league, l.country, coalesce(l.data_season_name, l.season_name) season
+        from intel_teams t left join intel_team_seasons ts on ts.team_id = t.id
+        left join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
+        where t.id = ${id} order by l.id nulls last limit 1`;
+      if (!team) return json({ error: 'Not found' }, 404);
+      const [meta] = await sql`select * from intel_club_meta where team_id = ${id}`;
+      const squad = await sql`select p.id, p.name, p.display_name, p.image, extract(year from age(p.dob))::int age, p.nationality,
+          ps.position, ps.apps, ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, pm.contract_until
+        from intel_player_seasons ps join intel_players p on p.id = ps.player_id
+        join intel_leagues l on l.id = ps.league_id and ps.season_id = coalesce(l.data_season_id, l.current_season_id)
+        left join intel_player_meta pm on pm.player_id = p.id
+        where ps.team_id = ${id} order by ps.position, ps.minutes desc nulls last`;
+      const transfers = await sql`select * from intel_transfers where to_team_id = ${id} or from_team_id = ${id} order by date desc limit 60`;
+      const contacts = await sql`select * from intel_contacts where team_id = ${id} order by name`;
+      const log = await sql`select i.*, c.name contact_name, p.name player_name from intel_interactions i
+        left join intel_contacts c on c.id = i.contact_id left join intel_players p on p.id = i.player_id
+        where i.team_id = ${id} order by i.at desc, i.created_at desc limit 50`;
+      const pushing = await sql`select p.id, p.name, p.display_name, pm.availability from intel_player_meta pm join intel_players p on p.id = pm.player_id
+        where ${id} = any(pm.target_club_ids)`;
+      return json({ team, meta: meta || null, squad, transfers, contacts, log, pushing });
+    }
+
+    if (view === 'contacts') {
+      const term = (q.get('q') || '').trim().toLowerCase();
+      const rows = term
+        ? await sql`select c.*, t.name team from intel_contacts c left join intel_teams t on t.id = c.team_id
+            where lower(c.name) like ${'%' + term + '%'} or lower(coalesce(c.role, '')) like ${'%' + term + '%'}
+              or lower(coalesce(t.name, c.club_name, '')) like ${'%' + term + '%'} order by c.name limit 300`
+        : await sql`select c.*, t.name team from intel_contacts c left join intel_teams t on t.id = c.team_id order by c.updated_at desc limit 300`;
+      return json(rows);
+    }
+
+    if (view === 'contact') {
+      const id = q.get('id') || '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Bad request' }, 400);
+      const [c] = await sql`select c.*, t.name team from intel_contacts c left join intel_teams t on t.id = c.team_id where c.id = ${id}`;
+      if (!c) return json({ error: 'Not found' }, 404);
+      const log = await sql`select i.*, p.name player_name from intel_interactions i left join intel_players p on p.id = i.player_id
+        where i.contact_id = ${id} order by i.at desc, i.created_at desc`;
+      return json({ contact: c, log });
+    }
+
+    if (view === 'teams_lookup') {
+      const term = (q.get('q') || '').trim().toLowerCase();
+      if (term.length < 2) return json([]);
+      const rows = await sql`select t.id, t.name, l.name league, l.country from intel_teams t
+        left join intel_team_seasons ts on ts.team_id = t.id left join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
+        where lower(t.name) like ${'%' + term + '%'} and l.id is not null order by t.name limit 15`;
+      return json(rows);
     }
 
     // Player search: latest season row per player in tracked leagues, with filters.
@@ -126,6 +222,69 @@ export async function POST(request) {
     if (b.action === 'import_delete' && s(b.source, 60)) {
       await sql`delete from intel_imports where source = ${s(b.source, 60)} and coalesce(file_name, '') = ${s(b.file_name, 160) || ''}`;
       return json({ ok: true });
+    }
+    if (b.action === 'player_meta_save' && int(b.player_id)) {
+      const tc = Array.isArray(b.target_club_ids) ? b.target_club_ids.map((x) => int(x)).filter(Boolean).slice(0, 40) : [];
+      const d = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+      await sql`insert into intel_player_meta (player_id, contract_until, market_value_eur, availability, agent_name, agent_email, agent_phone,
+          suitability, target_club_ids, notes, updated_by)
+        values (${int(b.player_id)}, ${d(b.contract_until)}, ${int(b.market_value_eur)}, ${s(b.availability, 40)}, ${s(b.agent_name, 120)},
+          ${s(b.agent_email, 160)}, ${s(b.agent_phone, 60)}, ${s(b.suitability, 2000)}, ${tc}, ${s(b.notes, 4000)}, ${s(b.by, 60)})
+        on conflict (player_id) do update set contract_until = excluded.contract_until, market_value_eur = excluded.market_value_eur,
+          availability = excluded.availability, agent_name = excluded.agent_name, agent_email = excluded.agent_email,
+          agent_phone = excluded.agent_phone, suitability = excluded.suitability, target_club_ids = excluded.target_club_ids,
+          notes = excluded.notes, updated_by = excluded.updated_by, updated_at = now()`;
+      return json({ ok: true });
+    }
+    if (b.action === 'club_meta_save' && int(b.team_id)) {
+      const rels = ['none', 'contacted', 'talking', 'working', 'partner'];
+      await sql`insert into intel_club_meta (team_id, level, budget_band, needs, typical_profile, relationship, notes, updated_by)
+        values (${int(b.team_id)}, ${s(b.level, 60)}, ${s(b.budget_band, 120)}, ${s(b.needs, 1000)}, ${s(b.typical_profile, 2000)},
+          ${rels.includes(b.relationship) ? b.relationship : 'none'}, ${s(b.notes, 4000)}, ${s(b.by, 60)})
+        on conflict (team_id) do update set level = excluded.level, budget_band = excluded.budget_band, needs = excluded.needs,
+          typical_profile = excluded.typical_profile, relationship = excluded.relationship, notes = excluded.notes,
+          updated_by = excluded.updated_by, updated_at = now()`;
+      return json({ ok: true });
+    }
+    if (b.action === 'contact_save') {
+      if (!s(b.name, 120)) return json({ error: 'Name is required' }, 400);
+      const d = typeof b.last_verified === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.last_verified) ? b.last_verified : null;
+      const v = [s(b.name, 120), s(b.role, 120), int(b.team_id), s(b.club_name, 160), s(b.email, 160), s(b.phone, 60), s(b.linkedin, 300), s(b.notes, 4000), d];
+      if (/^[0-9a-f-]{36}$/i.test(b.id || '')) {
+        await sql`update intel_contacts set name = ${v[0]}, role = ${v[1]}, team_id = ${v[2]}, club_name = ${v[3]}, email = ${v[4]}, phone = ${v[5]},
+          linkedin = ${v[6]}, notes = ${v[7]}, last_verified = ${v[8]}, updated_at = now() where id = ${b.id}`;
+        return json({ ok: true, id: b.id });
+      }
+      const [r] = await sql`insert into intel_contacts (name, role, team_id, club_name, email, phone, linkedin, notes, last_verified)
+        values (${v[0]}, ${v[1]}, ${v[2]}, ${v[3]}, ${v[4]}, ${v[5]}, ${v[6]}, ${v[7]}, ${v[8]}) returning id`;
+      return json({ ok: true, id: r.id });
+    }
+    if (b.action === 'contact_delete' && /^[0-9a-f-]{36}$/i.test(b.id || '')) {
+      await sql`delete from intel_interactions where contact_id = ${b.id}`;
+      await sql`delete from intel_contacts where id = ${b.id}`;
+      return json({ ok: true });
+    }
+    if (b.action === 'interaction_add') {
+      if (!s(b.summary, 4000)) return json({ error: 'Add a short summary' }, 400);
+      const cid = /^[0-9a-f-]{36}$/i.test(b.contact_id || '') ? b.contact_id : null;
+      let team = int(b.team_id);
+      if (!team && cid) { const [c] = await sql`select team_id from intel_contacts where id = ${cid}`; team = c ? c.team_id : null; }
+      const at = typeof b.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.at) ? b.at : new Date().toISOString().slice(0, 10);
+      await sql`insert into intel_interactions (at, contact_id, team_id, player_id, type, summary, by)
+        values (${at}, ${cid}, ${team}, ${int(b.player_id)}, ${s(b.type, 40)}, ${s(b.summary, 4000)}, ${s(b.by, 60)})`;
+      if (cid) await sql`update intel_contacts set updated_at = now() where id = ${cid}`;
+      return json({ ok: true });
+    }
+    if (b.action === 'contacts_import') {
+      const rows = Array.isArray(b.rows) ? b.rows.slice(0, 1000) : [];
+      const data = rows.map((r) => ({ name: s(r.name, 120), role: s(r.role, 120), club_name: s(r.club, 160), email: s(r.email, 160),
+        phone: s(r.phone, 60), linkedin: s(r.linkedin, 300) })).filter((r) => r.name);
+      if (!data.length) return json({ error: 'No rows with a name' }, 400);
+      await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, team_id)
+        select x.name, x.role, x.club_name, x.email, x.phone, x.linkedin,
+          (select t.id from intel_teams t where lower(t.name) = lower(x.club_name) limit 1)
+        from json_to_recordset(${JSON.stringify(data)}::json) as x(name text, role text, club_name text, email text, phone text, linkedin text)`;
+      return json({ ok: true, rows: data.length });
     }
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {

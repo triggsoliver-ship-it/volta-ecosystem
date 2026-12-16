@@ -160,6 +160,37 @@ async function stepSquads() {
   return { done: n === 0, processed: todo.length, players, remaining: n };
 }
 
+async function stepTransfers() {
+  const todo = await sql`select distinct t.id from intel_teams t join intel_team_seasons ts on ts.team_id = t.id
+    join intel_leagues l on l.id = ts.league_id and l.tracked and coalesce(l.data_season_id, l.current_season_id) = ts.season_id
+    where t.transfers_synced_at is null or t.transfers_synced_at < now() - interval '7 days' limit 16`;
+  let rows = 0;
+  const one = async (team) => {
+    const j = await sm('/transfers/teams/' + team.id, { include: 'player;fromTeam;toTeam;type', per_page: 50, order: 'desc' });
+    const since = new Date(Date.now() - 3 * 365 * 864e5).toISOString().slice(0, 10);
+    const data = (j.data || []).filter((x) => x.date && x.date >= since).map((x) => ({
+      id: x.id, player_id: x.player_id || null, player_name: x.player?.display_name || x.player?.name || null,
+      from_team_id: x.from_team_id || null, from_name: x.fromteam?.name || x.fromTeam?.name || null,
+      to_team_id: x.to_team_id || null, to_name: x.toteam?.name || x.toTeam?.name || null,
+      date: x.date, amount: x.amount ? Math.round(x.amount) : null, type: x.type?.name || null }));
+    if (data.length) {
+      await sql`insert into intel_transfers (id, player_id, player_name, from_team_id, from_name, to_team_id, to_name, date, amount, type)
+        select * from json_to_recordset(${JSON.stringify(data)}::json) as x(id int, player_id int, player_name text, from_team_id int,
+          from_name text, to_team_id int, to_name text, date date, amount bigint, type text)
+        on conflict (id) do update set player_name = excluded.player_name, from_name = excluded.from_name, to_name = excluded.to_name,
+          date = excluded.date, amount = excluded.amount, type = excluded.type`;
+    }
+    await sql`update intel_teams set transfers_synced_at = now() where id = ${team.id}`;
+    rows += data.length;
+  };
+  for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(one));
+  const [{ n }] = await sql`select count(distinct t.id)::int n from intel_teams t join intel_team_seasons ts on ts.team_id = t.id
+    join intel_leagues l on l.id = ts.league_id and l.tracked and coalesce(l.data_season_id, l.current_season_id) = ts.season_id
+    where t.transfers_synced_at is null or t.transfers_synced_at < now() - interval '7 days'`;
+  await log('transfers', todo.length + ' clubs, ' + rows + ' transfers, ' + n + ' left');
+  return { done: n === 0, processed: todo.length, transfers: rows, remaining: n };
+}
+
 export async function POST(request) {
   let b = {};
   try { b = await request.json(); } catch (e) {}
@@ -168,6 +199,7 @@ export async function POST(request) {
     if (b.step === 'leagues') return json(await stepLeagues());
     if (b.step === 'teams') return json(await stepTeams());
     if (b.step === 'squads') return json(await stepSquads());
+    if (b.step === 'transfers') return json(await stepTransfers());
     if (b.step === 'track_many' && Array.isArray(b.ids)) {
       const ids = b.ids.filter(Number.isInteger).slice(0, 500);
       await sql`update intel_leagues set tracked = (id = any(${ids}))`;
