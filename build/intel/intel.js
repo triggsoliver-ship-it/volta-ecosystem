@@ -191,6 +191,7 @@ export async function POST(request) {
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   const s = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '') || null;
+  const d = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const statuses = ['watching', 'contacted', 'trial', 'signed', 'dropped'];
   try {
     await ensureIntel();
@@ -258,7 +259,6 @@ export async function POST(request) {
     }
     if (b.action === 'player_meta_save' && int(b.player_id)) {
       const tc = Array.isArray(b.target_club_ids) ? b.target_club_ids.map((x) => int(x)).filter(Boolean).slice(0, 40) : [];
-      const d = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
       const op = (Array.isArray(b.other_positions) ? b.other_positions : []).map((x) => resolvePosition(x)).filter(Boolean).map((x) => x.name);
       const pp = resolvePosition(b.primary_position);
       await sql`insert into intel_player_meta (player_id, contract_until, availability, agent_name, agent_email, agent_phone,
@@ -327,6 +327,7 @@ export async function POST(request) {
     }
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {
+    console.error('intel POST', b && b.action, e.message);
     return json({ error: /required|recognised|rate|not found/i.test(e.message) ? e.message : 'Save failed' }, /required|recognised|rate|not found/i.test(e.message) ? 400 : 502);
   }
 }
