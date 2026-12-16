@@ -306,14 +306,17 @@ def intel_page():
     d = os.path.join(os.path.dirname(__file__), "intel")
     h = head(k, "Volta player database", "Private Volta Intelligence player database.", path="/partners/intelligence", noindex=True)
     h += header(k, [("/partners", "Partner hub"), ("/partners/inbox", "Inbox")], home="/partners").replace('<a class="btn" href="#contact">Get in touch</a>', "")
-    h += open(os.path.join(d, "page.html")).read()
+    page = open(os.path.join(d, "page.html")).read()
+    page = page.replace("/*@CRM@*/", open(os.path.join(d, "crm.js")).read()).replace("/*@UI2@*/", open(os.path.join(d, "ui2.js")).read())
+    h += page
     write(k, h, path="partners/intelligence/index.html")
-    for f in ("intel.js", "intel-sync.js", "_intel_db.js"):
+    for f in ("intel.js", "intel-sync.js", "_intel_db.js", "_intel_q.js", "mcp.js"):
         shutil.copy(os.path.join(d, f), os.path.join(OUT, k, "api", f))
     vj = os.path.join(OUT, k, "vercel.json")
     import json as _j
     cfg = _j.load(open(vj))
-    cfg["functions"] = {"api/intel-sync.js": {"maxDuration": 60}}
+    cfg["functions"] = {"api/intel-sync.js": {"maxDuration": 60}, "api/mcp.js": {"maxDuration": 60}}
+    cfg["rewrites"] = cfg.get("rewrites", []) + [{"source": "/mcp/:key", "destination": "/api/mcp?key=:key"}]
     open(vj, "w").write(_j.dumps(cfg, indent=2))
 
 

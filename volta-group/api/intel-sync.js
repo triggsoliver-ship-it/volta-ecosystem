@@ -6,6 +6,8 @@ import { ensureIntel } from './_intel_db.js';
 
 const BASE = 'https://api.sportmonks.com/v3/football';
 const POS = { 24: 'Goalkeeper', 25: 'Defender', 26: 'Midfielder', 27: 'Attacker' };
+const DPOS = { 24: 'Goalkeeper', 148: 'Centre Back', 149: 'Defensive Midfield', 150: 'Attacking Midfield', 151: 'Centre Forward', 152: 'Left Wing',
+  153: 'Central Midfield', 154: 'Right Back', 155: 'Left Back', 156: 'Right Wing', 157: 'Left Midfield', 158: 'Right Midfield', 163: 'Secondary Striker' };
 const T = { apps: 321, starts: 322, minutes: 119, goals: 52, assists: 79, rating: 118, xg: 5304, key_passes: 117,
   pass_pct: 1584, tackles: 78, interceptions: 100, duels_won: 106, dribbles: 109, yellow: 84, red: 83, clean_sheets: 194, saves: 57 };
 
@@ -102,14 +104,17 @@ async function stepTeams() {
 }
 
 async function squad(ts) {
-  const j = await sm(`/squads/seasons/${ts.season_id}/teams/${ts.team_id}`, { include: 'player.nationality;details;position' });
+  const j = await sm(`/squads/seasons/${ts.season_id}/teams/${ts.team_id}`, { include: 'player.nationality;player.metadata;player.detailedPosition;details;position' });
   const players = [], seasons = [];
   for (const s of j.data || []) {
     const p = s.player;
     if (!p) continue;
     players.push({ id: p.id, name: p.name || p.display_name || ('Player ' + p.id), display_name: p.display_name || null,
       dob: p.date_of_birth || null, nationality: p.nationality?.name || null, nationality_image: p.nationality?.image_path || null,
-      image: p.image_path || null, height: p.height || null, weight: p.weight || null, position_id: p.position_id || s.position_id || null });
+      image: p.image_path || null, height: p.height || null, weight: p.weight || null, position_id: p.position_id || s.position_id || null,
+      detailed_position_id: p.detailed_position_id || null,
+      detailed_position: p.detailedposition?.name || p.detailedPosition?.name || DPOS[p.detailed_position_id] || null,
+      foot: ((p.metadata || []).find((m) => m.type_id === 229) || {}).values || null });
     const by = {};
     for (const d of s.details || []) by[d.type_id] = d;
     const g = (k) => { const v = val(by[T[k]]); return v == null ? null : v; };
@@ -122,10 +127,13 @@ async function squad(ts) {
       stats: (s.details || []).map((d) => ({ t: d.type_id, v: d.value })) });
   }
   if (players.length) {
-    await sql`insert into intel_players (id, name, display_name, dob, nationality, nationality_image, image, height, weight, position_id)
+    await sql`insert into intel_players (id, name, display_name, dob, nationality, nationality_image, image, height, weight, position_id,
+        detailed_position_id, detailed_position, foot)
       select * from json_to_recordset(${JSON.stringify(players)}::json) as x(id int, name text, display_name text, dob date,
-        nationality text, nationality_image text, image text, height int, weight int, position_id int)
+        nationality text, nationality_image text, image text, height int, weight int, position_id int,
+        detailed_position_id int, detailed_position text, foot text)
       on conflict (id) do update set name = excluded.name, display_name = excluded.display_name, dob = excluded.dob,
+        detailed_position_id = excluded.detailed_position_id, detailed_position = excluded.detailed_position, foot = excluded.foot,
         nationality = excluded.nationality, nationality_image = excluded.nationality_image, image = excluded.image,
         height = excluded.height, weight = excluded.weight, position_id = excluded.position_id, updated_at = now()`;
     await sql`insert into intel_player_seasons (player_id, team_id, season_id, league_id, position, jersey, apps, starts, minutes, goals,
@@ -200,6 +208,7 @@ export async function POST(request) {
     if (b.step === 'teams') return json(await stepTeams());
     if (b.step === 'squads') return json(await stepSquads());
     if (b.step === 'transfers') return json(await stepTransfers());
+    if (b.step === 'refresh_squads') { await sql`update intel_team_seasons set synced_at = null`; return json({ ok: true }); }
     if (b.step === 'probe' && typeof b.path === 'string' && /^\/(players|squads|types|teams)\/[\w\/]*$/.test(b.path)) {
       const params = {};
       if (typeof b.include === 'string' && /^[\w.;]{0,200}$/.test(b.include)) params.include = b.include;

@@ -1,0 +1,294 @@
+// Volta connector for Claude (MCP over streamable HTTP, stateless JSON responses).
+// Read tools over the Volta database plus three save tools (snapshot, report, note) that only run when the user has confirmed.
+// Access: the URL must carry the key stored in the Vercel environment variable VOLTA_MCP_KEY (https://voltasports.co.uk/mcp/<key>).
+import { sql } from './_db.js';
+import { ensureIntel, POSITIONS } from './_intel_db.js';
+import * as Q from './_intel_q.js';
+
+const SERVER = { name: 'volta-intelligence', version: '1.0.0' };
+const INSTRUCTIONS = `Volta Intelligence: Volta's own football database (players, clubs, decision-makers, briefs, Comparisonator snapshots, reports).
+Start from this database. Every answer must name its source, the refresh or snapshot date and the comparison group (positions, basis, age band, pool size).
+If data is missing, say so; never fill gaps. Estimated values are not asking prices. Treat snapshots with different settings as different searches, not a trend.
+Snapshots older than 30 days are stale: say so and suggest re-running the Comparisonator search before figures go to a client.
+Only call save_snapshot, save_report or save_note after the user has explicitly confirmed in the chat (for example "save it"), and pass who confirmed.
+Never send anything outside Volta: messages to clubs or agents stay as drafts for a person to send.`;
+
+const S = (props, req = []) => ({ type: 'object', properties: props, required: req, additionalProperties: false });
+const str = (d) => ({ type: 'string', description: d });
+const num = (d) => ({ type: 'number', description: d });
+const bool = (d) => ({ type: 'boolean', description: d });
+const arr = (d, items = { type: 'string' }) => ({ type: 'array', items, description: d });
+const POS_HELP = 'Position in football terms, e.g. striker, ST, CF, left winger, LW, CM, CB, LB, RB, DM, AM, GK, or a group (Attacker, Midfielder, Defender, Goalkeeper).';
+const CONFIRM = { user_confirmed: bool('True only if the user explicitly confirmed saving in the chat.'), confirmed_by: str('Name of the person who confirmed.') };
+
+const TOOLS = [
+  { name: 'search_players', description: 'Search players across the leagues Volta tracks by position (primary, or including Volta-checked secondary positions), estimated value range, league, country, age, foot, minutes and contract. Returns value source and date for each player and the total match count.',
+    inputSchema: S({ position: str(POS_HELP), include_secondary: bool('Include players whose secondary positions match.'), value_max: num('Maximum estimated value in the given currency.'),
+      value_min: num('Minimum estimated value.'), currency: str('EUR (default), GBP or USD.'), include_unknown: bool('Also return players with no known value, flagged as value unknown.'),
+      value_source: str('One valuation source to use: "TM Value", "COMPA Value", "Volta estimate" or "any" (latest from any source, default).'),
+      league: str('League name (optional).'), country: str('Competition country (optional).'), age_min: num('Minimum age.'), age_max: num('Maximum age.'),
+      foot: str('Left, Right or Both.'), min_minutes: num('Minimum league minutes this season.'), contract_months: num('Contract ends within this many months (Volta-verified contracts only).'),
+      name: str('Player or club name search.'), sort: str('rating, minutes, goals, assists, ga90, age, value, value_desc'), limit: num('Max rows (default 25, max 100).') }) },
+  { name: 'get_player', description: 'Full player dossier: profile, positions, foot, current season stats, Volta details (contract, availability, agent, suitability, target clubs), valuations by source and date, Comparisonator snapshots with metrics, reports, open briefs that fit, and communication history.',
+    inputSchema: S({ player: str('Player name or Volta/Sportmonks player id.') }, ['player']) },
+  { name: 'snapshot_history', description: 'Dated Comparisonator snapshots for a player, grouped by identical settings (target league, season, comparison club, positions, basis, age band) so trends compare like with like. Optionally one metric.',
+    inputSchema: S({ player: str('Player name or id.'), metric: str('Metric name, e.g. "Ground duels won" or "High accelerations".'), target_league: str('Filter to one target league.') }, ['player']) },
+  { name: 'stale_snapshots', description: 'Players whose latest Comparisonator snapshot is older than N days (default 30), with owner.', inputSchema: S({ days: num('Age in days (default 30).') }) },
+  { name: 'get_club', description: 'Club profile: league and country, squad by position with ages and minutes, Volta relationship, needs and budget notes, recruitment briefs, decision-makers, communication history and recent transfers.',
+    inputSchema: S({ club: str('Club name or id.') }, ['club']) },
+  { name: 'find_contacts', description: 'Find decision-makers (sporting director, head of recruitment, chief scout and so on) by club, role or name, with contact details, last verified date and last communication.',
+    inputSchema: S({ club: str('Club name.'), role: str('Role or job title text.'), name: str('Person name.') }) },
+  { name: 'communication_history', description: 'Logged calls, messages, emails and notes filtered by player, club and/or contact. Use to check whether something was already sent or discussed.',
+    inputSchema: S({ player: str('Player name or id.'), club: str('Club name or id.'), contact: str('Contact name.') }) },
+  { name: 'list_briefs', description: 'Club recruitment briefs (open by default) filtered by position, foot and fee ceiling, with source (confirmed, reported or inferred), deadline and named recipient.',
+    inputSchema: S({ position: str(POS_HELP), foot: str('Left or Right.'), fee_max: num('Only briefs with a fee cap at or under this amount.'), currency: str('Currency of fee_max (default EUR).'), status: str('open (default), all, filled, closed...') }) },
+  { name: 'find_players_for_brief', description: 'Candidates for a brief, each with essential checks met, failed or unknown and the next action (review, ask for the fee, outside brief and why).',
+    inputSchema: S({ brief_id: str('Brief id from list_briefs or get_club.') }, ['brief_id']) },
+  { name: 'find_clubs_for_player', description: 'Open briefs that fit a player (confirmed needs first), with the check results for each.', inputSchema: S({ player: str('Player name or id.') }, ['player']) },
+  { name: 'league_coverage', description: 'Which leagues lack a data type (e.g. physical tracking, xG) by provider and date checked, plus the leagues and seasons loaded from Sportmonks.',
+    inputSchema: S({ data_type: str('e.g. physical, xG, events'), league: str('League name filter.') }) },
+  { name: 'metric_dictionary', description: 'The agreed list of metric names, units, providers and definitions, and the position names with their football aliases.', inputSchema: S({}) },
+  { name: 'save_snapshot', description: 'Save a Comparisonator search result as a new dated snapshot (never overwrites). Only after the user confirms. Include settings and every metric with unit, rank and pool size.',
+    inputSchema: S({ ...CONFIRM, player: str('Player name or id.'), comparisonator_player_id: str('Id from the Comparisonator profile URL.'), captured_on: str('YYYY-MM-DD (default today).'),
+      matches: num('Player matches at capture.'), minutes: num('Player minutes at capture.'), target_league: str('League used for the comparison.'), season: str('Season, e.g. 2026/2027.'),
+      comparison_club: str('Club whose squad was the comparison group, if any.'), positions: arr('Positions ticked, e.g. ["CF","LW","RW"].'), basis: str('AVG/90, per match or total.'),
+      age_min: num('Minimum age in the search.'), age_max: num('Maximum age in the search.'), pool_size: num('Players in the comparison group.'), tm_value_eur: num('TM Value shown beside the player, in euros.'),
+      coverage_flags: arr('Missing data types in the target league, e.g. ["no physical data"].'), method: str('Claude draft, Entered by hand, Card export or Downloaded report.'),
+      file_url: str('Link to a downloaded report, if any.'), notes: str('Caveats.'),
+      metrics: arr('Metrics', { type: 'object', properties: { metric: { type: 'string' }, unit: { type: 'string' }, value: { type: 'number' }, rank: { type: 'number' }, pool: { type: 'number' } }, required: ['metric', 'value'] }) },
+      ['user_confirmed', 'confirmed_by', 'player', 'positions', 'basis', 'metrics']) },
+  { name: 'save_report', description: 'Save a report Claude produced (league comparison, club fit, MCO pathway...) as a report record linked to its players, clubs, leagues and snapshots. A new version keeps the old one. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, title: str('Report title.'), type: str('e.g. League comparison, Club fit, MCO pathway, Player dossier.'), players: arr('Player names or ids.'),
+      clubs: arr('Club names or ids.'), leagues: arr('League names.'), snapshot_ids: arr('Snapshot ids the report relies on.'), file_url: str('Link to the Word/PDF/Claude doc.'),
+      summary: str('Short summary or the report text.'), reviewed_by: str('Who checked it.'), share_with: str('Who may receive it.'), previous_report_id: str('Id of the version this replaces.') },
+      ['user_confirmed', 'confirmed_by', 'title']) },
+  { name: 'save_note', description: 'Save a note or conversation log entry against a player, club and/or contact. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, summary: str('What was said or agreed.'), type: str('Note, Call, WhatsApp, Email, Meeting, Report sent...'), player: str('Player name or id.'),
+      club: str('Club name or id.'), contact: str('Contact name.'), date: str('YYYY-MM-DD (default today).') }, ['user_confirmed', 'confirmed_by', 'summary']) },
+];
+
+async function lastRefresh() {
+  const [r] = await sql`select max(synced_at) squads, (select max(at) from intel_sync_log where step = 'transfers') transfers from intel_team_seasons`;
+  return r;
+}
+async function one(kind, ref) {
+  const list = kind === 'player' ? await Q.findPlayer(ref) : await Q.findTeam(ref);
+  if (!list.length) throw new Error(`No ${kind} found for "${ref}".`);
+  const exact = list.filter((x) => String(x.name).toLowerCase() === String(ref).toLowerCase() || String(x.display_name || '').toLowerCase() === String(ref).toLowerCase());
+  if (list.length > 1 && exact.length !== 1) return { ambiguous: list };
+  return { id: (exact[0] || list[0]).id };
+}
+async function contactId(name) {
+  if (!name) return null;
+  const rows = await sql`select id from intel_contacts where lower(name) like ${'%' + String(name).toLowerCase() + '%'} limit 2`;
+  if (rows.length !== 1) throw new Error(rows.length ? `More than one contact matches "${name}".` : `No contact found for "${name}".`);
+  return rows[0].id;
+}
+const needConfirm = (a) => { if (a.user_confirmed !== true || !a.confirmed_by) throw new Error('Not saved: ask the user to confirm in the chat first, then pass user_confirmed=true and confirmed_by.'); };
+
+async function run(name, a) {
+  const refreshed = await lastRefresh();
+  const ev = (extra) => ({ source: 'Volta database (Sportmonks feed plus Volta records)', sportmonks_refreshed: refreshed.squads, ...extra });
+  switch (name) {
+    case 'search_players': {
+      const o = { pos: a.position, scope: a.include_secondary ? 'all' : 'primary', value_max: a.value_max, value_min: a.value_min, currency: a.currency,
+        include_unknown: a.include_unknown, value_source: a.value_source, country: a.country, age_min: a.age_min, age_max: a.age_max, foot: a.foot,
+        min_minutes: a.min_minutes, contract_months: a.contract_months, q: a.name, sort: a.sort, limit: Math.min(a.limit || 25, 100) };
+      if (a.league) { const [l] = await sql`select id from intel_leagues where tracked and lower(name) = ${String(a.league).toLowerCase()} order by id limit 1`; o.league = l ? l.id : -1; }
+      const r = await Q.searchPlayers(o);
+      const known = r.rows.filter((x) => x.value_eur != null), unknown = r.rows.filter((x) => x.value_eur == null);
+      return { total_matches: r.total, returned: r.rows.length, position: r.position, scope: r.scope, value_filter: r.value_filter,
+        players: known.map(slim), value_unknown: unknown.map(slim),
+        evidence: ev({ valuations: 'Each player shows value_source and value_date. Estimated value is not an asking price.' }) };
+    }
+    case 'get_player': {
+      const f = await one('player', a.player); if (f.ambiguous) return { ambiguous: f.ambiguous, note: 'Ask which player is meant.' };
+      const id = f.id;
+      const [p] = await sql`select p.*, extract(year from age(p.dob))::int age from intel_players p where id = ${id}`;
+      const seasons = await sql`select ps.season_id, coalesce(l.data_season_name, l.season_name) season, l.name league, l.country, t.name team, ps.position, ps.apps, ps.starts,
+          ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, ps.key_passes, ps.pass_pct, ps.tackles, ps.interceptions, ps.duels_won, ps.dribbles
+        from intel_player_seasons ps left join intel_leagues l on l.id = ps.league_id left join intel_teams t on t.id = ps.team_id where ps.player_id = ${id} order by ps.season_id desc`;
+      const [meta] = await sql`select * from intel_player_meta where player_id = ${id}`;
+      const targets = meta && meta.target_club_ids && meta.target_club_ids.length ? await sql`select id, name from intel_teams where id = any(${meta.target_club_ids})` : [];
+      const [vals, snaps, reps, clubs, log] = await Promise.all([Q.valuationsFor(id), Q.snapshotsFor(id, { limit: 20 }), Q.reportsFor({ player_id: id }), Q.findClubsForPlayer(id),
+        sql`select i.at, i.type, i.summary, i.by, c.name contact, t.name club from intel_interactions i left join intel_contacts c on c.id = i.contact_id left join intel_teams t on t.id = i.team_id where i.player_id = ${id} order by i.at desc limit 15`]);
+      return { player: { id: p.id, name: p.name, age: p.age, date_of_birth: p.dob, nationality: p.nationality, height_cm: p.height,
+          primary_position: (meta && meta.primary_position) || p.detailed_position || null, broad_position: seasons[0] && seasons[0].position,
+          other_positions: (meta && meta.other_positions) || [], foot: (meta && meta.foot_verified) || p.foot || 'unknown',
+          foot_source: meta && meta.foot_verified ? 'Volta-verified' : p.foot ? 'Sportmonks' : null, comparisonator_id: meta && meta.comparisonator_id },
+        seasons, volta: meta ? { contract_until: meta.contract_until, availability: meta.availability, agent: meta.agent_name, agent_email: meta.agent_email,
+          agent_phone: meta.agent_phone, suitability: meta.suitability, notes: meta.notes, target_clubs: targets, updated: meta.updated_at, updated_by: meta.updated_by } : null,
+        valuations: vals.map((v) => ({ source: v.source, amount: Number(v.amount), currency: v.currency, amount_eur: Math.round(v.amount_eur), date: v.effective_on, by: v.by, rationale: v.rationale })),
+        snapshots: snaps.map(slimSnap), reports: reps.map((r) => ({ id: r.id, title: r.title, type: r.type, version: r.version, date: r.created_at, file_url: r.file_url, out_of_date: r.out_of_date })),
+        open_briefs_that_fit: clubs.open_briefs.map((b) => ({ id: b.id, club: b.team, position: b.position, fee_cap: b.fee_cap, currency: b.fee_currency, deadline: b.deadline, source: b.source, status: b.status, action: b.action })),
+        communication: log, evidence: ev({ snapshots: 'Comparisonator snapshots as saved by Volta analysts; stale = older than 30 days.' }) };
+    }
+    case 'snapshot_history': {
+      const f = await one('player', a.player); if (f.ambiguous) return { ambiguous: f.ambiguous };
+      let snaps = await Q.snapshotsFor(f.id, { limit: 200 });
+      if (a.target_league) snaps = snaps.filter((s) => String(s.target_league || '').toLowerCase().includes(String(a.target_league).toLowerCase()));
+      const groups = {};
+      for (const s of snaps.slice().reverse()) {
+        const g = groups[s.settings_key] || (groups[s.settings_key] = { settings: settings(s), captures: [] });
+        const metrics = a.metric ? s.metrics.filter((m) => m.metric.toLowerCase().includes(String(a.metric).toLowerCase())) : s.metrics;
+        g.captures.push({ snapshot_id: s.id, captured_on: s.captured_on, stale: s.stale, matches: s.matches, minutes: s.minutes, tm_value_eur: s.tm_value_eur, metrics });
+      }
+      return { player_id: f.id, comparison_groups: Object.values(groups), note: 'Each group has identical settings. Do not treat different groups as a trend.', evidence: ev({}) };
+    }
+    case 'stale_snapshots': return { players: await Q.staleSnapshots(a.days || 30), evidence: ev({}) };
+    case 'get_club': {
+      const f = await one('club', a.club); if (f.ambiguous) return { ambiguous: f.ambiguous, note: 'Ask which club is meant.' };
+      const id = f.id;
+      const [team] = await sql`select t.id, t.name, l.name league, l.country, coalesce(l.data_season_name, l.season_name) season from intel_teams t
+        left join intel_team_seasons ts on ts.team_id = t.id left join intel_leagues l on l.id = ts.league_id and ts.season_id = coalesce(l.data_season_id, l.current_season_id)
+        where t.id = ${id} order by l.id nulls last limit 1`;
+      const [meta] = await sql`select relationship, level, budget_band, needs, typical_profile, notes, updated_at from intel_club_meta where team_id = ${id}`;
+      const squad = await sql`select p.name, extract(year from age(p.dob))::int age, coalesce(pm.primary_position, p.detailed_position) detailed_position, ps.position,
+          ps.minutes, ps.goals, ps.assists, coalesce(pm.foot_verified, p.foot) foot, pm.contract_until,
+          (select v.amount_eur from intel_valuations v where v.player_id = p.id order by v.effective_on desc limit 1) value_eur
+        from intel_player_seasons ps join intel_players p on p.id = ps.player_id join intel_leagues l on l.id = ps.league_id and ps.season_id = coalesce(l.data_season_id, l.current_season_id)
+        left join intel_player_meta pm on pm.player_id = p.id where ps.team_id = ${id} order by ps.position, ps.minutes desc nulls last`;
+      const contacts = await sql`select c.name, c.role, c.email, c.phone, c.last_verified, (select max(i.at) from intel_interactions i where i.contact_id = c.id) last_contact from intel_contacts c where c.team_id = ${id}`;
+      const log = await sql`select i.at, i.type, i.summary, i.by, c.name contact, p.name player from intel_interactions i left join intel_contacts c on c.id = i.contact_id
+        left join intel_players p on p.id = i.player_id where i.team_id = ${id} order by i.at desc limit 15`;
+      const transfers = await sql`select date, player_name, from_name, to_name, type, amount from intel_transfers where to_team_id = ${id} or from_team_id = ${id} order by date desc limit 20`;
+      const byPos = {};
+      squad.forEach((p) => { const k = p.position || 'Unknown'; byPos[k] = (byPos[k] || 0) + (p.minutes > 0 ? 1 : 0); });
+      return { club: team, volta: meta || null, squad_by_position_players_used: byPos, squad, briefs: await Q.listBriefs({ team_id: id, status: 'all' }), contacts, communication: log,
+        transfers, evidence: ev({ transfers: 'Sportmonks transfers; undisclosed fees are null (unknown), not zero.' }) };
+    }
+    case 'find_contacts': {
+      const rows = await sql`select c.id, c.name, c.role, coalesce(t.name, c.club_name) club, c.email, c.phone, c.linkedin, c.last_verified, c.notes,
+          (select max(i.at) from intel_interactions i where i.contact_id = c.id) last_contact
+        from intel_contacts c left join intel_teams t on t.id = c.team_id
+        where (${a.club || null}::text is null or lower(coalesce(t.name, c.club_name, '')) like ${'%' + String(a.club || '').toLowerCase() + '%'})
+          and (${a.role || null}::text is null or lower(coalesce(c.role, '')) like ${'%' + String(a.role || '').toLowerCase() + '%'})
+          and (${a.name || null}::text is null or lower(c.name) like ${'%' + String(a.name || '').toLowerCase() + '%'}) order by c.name limit 50`;
+      return { contacts: rows.map((c) => ({ ...c, verified: !!c.last_verified })), evidence: ev({ note: 'Contacts are Volta records. Unverified contacts should be checked before outreach.' }) };
+    }
+    case 'communication_history': {
+      const pid = a.player ? (await one('player', a.player)).id : null, tid = a.club ? (await one('club', a.club)).id : null;
+      const cid = a.contact ? await contactId(a.contact) : null;
+      const rows = await sql`select i.at, i.type, i.summary, i.by, c.name contact, t.name club, p.name player from intel_interactions i
+        left join intel_contacts c on c.id = i.contact_id left join intel_teams t on t.id = i.team_id left join intel_players p on p.id = i.player_id
+        where (${pid}::int is null or i.player_id = ${pid}) and (${tid}::int is null or i.team_id = ${tid}) and (${cid}::uuid is null or i.contact_id = ${cid})
+        order by i.at desc limit 50`;
+      return { entries: rows, found: rows.length > 0, evidence: ev({}) };
+    }
+    case 'list_briefs': return { briefs: await Q.listBriefs({ status: a.status || 'open', position: a.position, foot: a.foot, fee_max: a.fee_max, currency: a.currency }), evidence: ev({}) };
+    case 'find_players_for_brief': {
+      const r = await Q.findPlayersForBrief(a.brief_id, { limit: 150 });
+      return { brief: r.brief, candidates: r.candidates.slice(0, 60).map((c) => ({ id: c.id, name: c.name, club: c.team, league: c.league, age: c.age, position: c.detailed_position,
+        foot: c.foot, minutes: c.minutes, asking: c.asking_amount, asking_currency: c.asking_currency, value_eur: c.value_eur, value_source: c.value_source, status: c.status, action: c.action,
+        checks: c.checks })), evidence: ev({ fee: 'Fee checks use asking prices recorded on the brief, not estimated values.' }) };
+    }
+    case 'find_clubs_for_player': {
+      const f = await one('player', a.player); if (f.ambiguous) return { ambiguous: f.ambiguous };
+      const r = await Q.findClubsForPlayer(f.id);
+      return { player: r.player, open_briefs: r.open_briefs.map((b) => ({ id: b.id, club: b.team, position: b.position, source: b.source, deadline: b.deadline, contact: b.contact_name, status: b.status, action: b.action, checks: b.checks })),
+        note: 'Open briefs only. For possible squad gaps, use get_club on candidate clubs and label them as inferred.', evidence: ev({}) };
+    }
+    case 'league_coverage': {
+      const cov = await sql`select league, season, provider, data_type, available, checked_on, notes from intel_coverage
+        where (${a.data_type || null}::text is null or lower(data_type) like ${'%' + String(a.data_type || '').toLowerCase() + '%'})
+          and (${a.league || null}::text is null or lower(league) like ${'%' + String(a.league || '').toLowerCase() + '%'}) order by league`;
+      const leagues = await sql`select name, country, coalesce(data_season_name, season_name) season from intel_leagues where tracked order by country, name`;
+      return { coverage_records: cov, sportmonks_leagues_loaded: leagues, note: cov.length ? null : 'No coverage checks recorded yet for this filter.', evidence: ev({}) };
+    }
+    case 'metric_dictionary': return { metrics: await sql`select name, unit, provider, per90, definition, aliases from intel_metrics order by provider, name`,
+      positions: POSITIONS.map((p) => ({ name: p.name, group: p.group, aliases: p.aliases })) };
+    case 'save_snapshot': {
+      needConfirm(a);
+      const f = await one('player', a.player); if (f.ambiguous) return { ambiguous: f.ambiguous, note: 'Not saved: ask which player is meant.' };
+      const r = await Q.saveSnapshot({ ...a, player_id: f.id, captured_by: a.confirmed_by, method: a.method || 'Claude draft, approved by analyst' });
+      return { saved: true, snapshot_id: r.id, metrics_saved: r.metrics, settings_key: r.settings_key, confirmed_by: a.confirmed_by };
+    }
+    case 'save_report': {
+      needConfirm(a);
+      const pids = [], tids = [];
+      for (const x of a.players || []) { const f = await one('player', x); if (f.id) pids.push(f.id); }
+      for (const x of a.clubs || []) { const f = await one('club', x); if (f.id) tids.push(f.id); }
+      const r = await Q.saveReport({ ...a, player_ids: pids, team_ids: tids, previous_id: a.previous_report_id, prepared_by: a.confirmed_by + ' with Claude' });
+      return { saved: true, report_id: r.id, version: r.version, players: pids.length, clubs: tids.length, snapshots_linked: (a.snapshot_ids || []).length, confirmed_by: a.confirmed_by };
+    }
+    case 'save_note': {
+      needConfirm(a);
+      const pid = a.player ? (await one('player', a.player)).id : null;
+      let tid = a.club ? (await one('club', a.club)).id : null;
+      const cid = a.contact ? await contactId(a.contact) : null;
+      if (!tid && cid) { const [c] = await sql`select team_id from intel_contacts where id = ${cid}`; tid = c && c.team_id; }
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : new Date().toISOString().slice(0, 10);
+      await sql`insert into intel_interactions (at, contact_id, team_id, player_id, type, summary, by)
+        values (${d}, ${cid}, ${tid || null}, ${pid || null}, ${String(a.type || 'Note').slice(0, 40)}, ${String(a.summary).slice(0, 4000)}, ${String(a.confirmed_by).slice(0, 60) + ' (via Claude)'})`;
+      return { saved: true, linked: { player: !!pid, club: !!tid, contact: !!cid }, confirmed_by: a.confirmed_by };
+    }
+  }
+  throw new Error('Unknown tool');
+}
+function slim(r) {
+  return { id: r.id, name: r.display_name || r.name, club: r.team, league: r.league, country: r.country, age: r.age, position: r.detailed_position || r.position,
+    position_match: r.position_match, other_positions: r.other_positions, foot: r.foot || 'unknown', minutes: r.minutes, goals: r.goals, assists: r.assists,
+    value_eur: r.value_eur == null ? null : Math.round(r.value_eur), value_source: r.value_source, value_date: r.value_date, contract_until: r.contract_until };
+}
+function settings(s) {
+  return { target_league: s.target_league, season: s.season, comparison_club: s.comparison_club, positions: s.positions, basis: s.basis,
+    age_band: s.age_min == null && s.age_max == null ? 'All ages' : `${s.age_min ?? 0}-${s.age_max ?? ''}`, pool_size: s.pool_size };
+}
+function slimSnap(s) {
+  return { snapshot_id: s.id, captured_on: s.captured_on, stale: s.stale, settings: settings(s), matches: s.matches, minutes: s.minutes,
+    tm_value_eur: s.tm_value_eur, coverage_flags: s.coverage_flags, method: s.method, captured_by: s.captured_by, metrics: s.metrics };
+}
+
+const rpc = (id, result) => ({ jsonrpc: '2.0', id, result });
+const rpcErr = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
+const reply = (obj, status = 200) => new Response(obj == null ? null : JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+function authorised(request) {
+  const want = process.env.VOLTA_MCP_KEY || '';
+  if (want.length < 16) return false;
+  const u = new URL(request.url);
+  const got = u.searchParams.get('key') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (got.length !== want.length) return false;
+  let diff = 0; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
+async function handle(msg) {
+  const { id, method, params } = msg || {};
+  if (method === 'initialize') return rpc(id, { protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: SERVER, instructions: INSTRUCTIONS });
+  if (method === 'ping') return rpc(id, {});
+  if (method && method.startsWith('notifications/')) return null;
+  if (method === 'tools/list') return rpc(id, { tools: TOOLS });
+  if (method === 'tools/call') {
+    const name = params && params.name, args = (params && params.arguments) || {};
+    const t0 = Date.now();
+    try {
+      await ensureIntel();
+      const out = await run(name, args);
+      sql`insert into intel_query_log (who, tool, args, result_count, ms) values (${args.confirmed_by || 'claude'}, ${name}, ${JSON.stringify(args)}::jsonb,
+        ${Array.isArray(out.players) ? out.players.length : null}, ${Date.now() - t0})`.catch(() => {});
+      return rpc(id, { content: [{ type: 'text', text: JSON.stringify(out, null, 1) }] });
+    } catch (e) {
+      sql`insert into intel_query_log (who, tool, args, ms) values (${args.confirmed_by || 'claude'}, ${name}, ${JSON.stringify({ ...args, error: e.message })}::jsonb, ${Date.now() - t0})`.catch(() => {});
+      return rpc(id, { content: [{ type: 'text', text: 'Error: ' + e.message }], isError: true });
+    }
+  }
+  return id === undefined ? null : rpcErr(id, -32601, 'Method not found');
+}
+
+export async function POST(request) {
+  if (!authorised(request)) return reply({ error: 'Unauthorised' }, 401);
+  let body;
+  try { body = await request.json(); } catch (e) { return reply(rpcErr(null, -32700, 'Parse error'), 400); }
+  if (Array.isArray(body)) {
+    const out = (await Promise.all(body.map(handle))).filter(Boolean);
+    return out.length ? reply(out) : reply(null, 202);
+  }
+  const out = await handle(body);
+  return out ? reply(out) : reply(null, 202);
+}
+export async function GET(request) {
+  if (!authorised(request)) return reply({ error: 'Unauthorised' }, 401);
+  return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
+}
+export async function DELETE() { return new Response(null, { status: 405 }); }

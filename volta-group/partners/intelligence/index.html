@@ -266,6 +266,8 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 .ix-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.ix-row label{font-size:13px;font-weight:600}.ix-row input,.ix-row select,.ix-row textarea{margin-top:4px;padding:8px 10px;font:inherit;font-size:14px}
 .ix-leagues{columns:3 240px;font-size:14px}.ix-leagues label{display:flex;gap:8px;align-items:baseline;break-inside:avoid;padding:3px 0}.ix-leagues input,.ix-c{width:auto!important;margin:0!important}
 .ix-log{font-size:13px;color:var(--ink-2)}
+.ix-tag{display:inline-block;border:1px solid #B8860B;color:#7a5a00;border-radius:4px;padding:0 5px;font-size:11px}.ix-stale{color:#a33;font-weight:700}
+#ix-f .ix-filters label{font-size:13px}
 .ix-chip{display:inline-flex;gap:6px;align-items:center;border:1.5px solid var(--ink);border-radius:999px;padding:3px 10px;margin:3px 4px 3px 0;font-size:13px}.ix-chip button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1}
 .ix-pick{position:relative}.ix-pick ul{position:absolute;z-index:5;left:0;right:0;background:#fff;border:1.5px solid var(--ink);list-style:none;margin:2px 0 0;padding:0;max-height:220px;overflow:auto}.ix-pick li{padding:7px 10px;cursor:pointer;font-size:14px}.ix-pick li:hover{background:#f6f4ef}
 .ix-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ix-form label{font-size:13px;font-weight:600}.ix-form input,.ix-form select,.ix-form textarea{width:100%;margin-top:4px;padding:8px 10px;font:inherit;font-size:14px}.ix-form .w{grid-column:1/-1}@media (max-width:560px){.ix-form{grid-template-columns:1fr}}
@@ -280,6 +282,7 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <button role="tab" data-tab="players" aria-selected="true">Players</button>
 <button role="tab" data-tab="clubs" aria-selected="false">Clubs</button>
 <button role="tab" data-tab="contacts" aria-selected="false">Contacts</button>
+<button role="tab" data-tab="briefs" aria-selected="false">Briefs</button>
 <button role="tab" data-tab="shortlist" aria-selected="false">Shortlists</button>
 <button role="tab" data-tab="imports" aria-selected="false">Imported data</button>
 <button role="tab" data-tab="data" aria-selected="false">Data and updates</button>
@@ -287,20 +290,40 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 
 <div data-panel="players">
 <div class="notice" id="ix-empty" hidden><b>No player data yet.</b><p id="ix-empty-msg">Once the Sportmonks token is added on Vercel, open "Data and updates" and press "Update data".</p></div>
-<form class="ix-filters" id="ix-f">
-<label>Search<input name="q" placeholder="Player or club name"></label>
-<label>Position<select name="pos"><option value="">Any</option><option>Goalkeeper</option><option>Defender</option><option>Midfielder</option><option>Attacker</option></select></label>
+<form class="ix-filters" id="ix-f" style="grid-template-columns:2fr 1.6fr 1fr 1fr 1fr 1.2fr">
+<label>Name<input name="q" placeholder="Player or club name"></label>
+<label>Position<select name="pos" id="ix-pos"><option value="">Any position</option>
+<optgroup label="Groups"><option>Goalkeeper</option><option>Defender</option><option>Midfielder</option><option>Attacker</option></optgroup>
+<optgroup label="Detailed"><option value="Centre Back">Centre-back (CB)</option><option value="Left Back">Left-back (LB)</option><option value="Right Back">Right-back (RB)</option>
+<option value="Defensive Midfield">Defensive midfield (DM)</option><option value="Central Midfield">Central midfield (CM)</option><option value="Attacking Midfield">Attacking midfield (AM)</option>
+<option value="Left Midfield">Left midfield (LM)</option><option value="Right Midfield">Right midfield (RM)</option><option value="Left Wing">Left winger (LW)</option>
+<option value="Right Wing">Right winger (RW)</option><option value="Centre Forward">Striker / centre-forward (ST, CF)</option><option value="Secondary Striker">Second striker (SS)</option></optgroup></select></label>
+<label>Max value<input name="value_max" type="number" min="0" step="0.05" placeholder="e.g. 2"></label>
+<label>Min value<input name="value_min" type="number" min="0" step="0.05" placeholder="0"></label>
+<label>Currency<select name="currency"><option value="EUR">€m</option><option value="GBP">£m</option><option value="USD">US$m</option></select></label>
+<label>Value source<select name="value_source"><option value="any">Latest from any source</option><option>TM Value</option><option>COMPA Value</option><option>Volta estimate</option></select></label>
+<div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:14px">
+<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" name="scope" value="all" style="width:auto;margin:0"> Include secondary positions</label>
+<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" name="include_unknown" value="true" checked style="width:auto;margin:0"> Include players with unknown value</label>
+<details id="ix-more" style="flex:1 1 100%"><summary style="cursor:pointer;font-weight:600">More filters</summary>
+<div class="ix-filters" style="grid-template-columns:repeat(7,1fr);margin:10px 0 0">
 <label>League<select name="league" id="ix-league"><option value="">Any</option></select></label>
 <label>Nationality<select name="nat" id="ix-nat"><option value="">Any</option></select></label>
 <label>Age from<input name="age_min" type="number" min="14" max="45" placeholder="16"></label>
 <label>Age to<input name="age_max" type="number" min="14" max="45" placeholder="35"></label>
+<label>Foot<select name="foot"><option value="">Any</option><option value="left">Left</option><option value="right">Right</option><option value="both">Both</option></select></label>
 <label>Min. minutes<input name="min_minutes" type="number" min="0" step="90" placeholder="0"></label>
-<input type="hidden" name="sort" value="rating">
+<label>Contract ends within<select name="contract_months"><option value="">Any</option><option value="6">6 months</option><option value="12">12 months</option><option value="18">18 months</option></select></label>
+</div></details>
+<span style="display:flex;gap:8px;margin-left:auto"><select id="ix-saved" aria-label="Saved searches" style="width:auto"><option value="">Saved searches</option></select>
+<button class="btn ghost" type="button" id="ix-savesearch">Save search</button><button class="btn ghost" type="button" id="ix-reset">Reset</button></span>
+</div>
+<input type="hidden" name="sort" value="">
 </form>
 <p class="ix-status" id="ix-count"></p>
 <div class="ix-scroll"><table class="ix"><thead><tr>
-<th></th><th data-s="name">Player</th><th>Club</th><th>Position</th><th data-s="age" class="n">Age</th><th class="n">Apps</th><th data-s="minutes" class="n">Minutes</th>
-<th data-s="goals" class="n">Goals</th><th data-s="assists" class="n">Assists</th><th data-s="ga90" class="n">G+A per 90</th><th data-s="rating" class="n">Rating</th>
+<th></th><th data-s="name">Player</th><th>Club</th><th>Position</th><th>Foot</th><th data-s="age" class="n">Age</th><th class="n">Apps</th><th data-s="minutes" class="n">Minutes</th>
+<th data-s="goals" class="n">Goals</th><th data-s="assists" class="n">Assists</th><th data-s="ga90" class="n">G+A per 90</th><th data-s="rating" class="n">Rating</th><th data-s="value_desc" class="n">Est. value</th>
 </tr></thead><tbody id="ix-rows"></tbody></table></div>
 <div class="ix-cmp" id="ix-cmp" hidden></div>
 </div>
@@ -324,6 +347,12 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="ix-scroll"><table class="ix"><thead><tr><th>Name</th><th>Role</th><th>Club</th><th>Email</th><th>Phone / WhatsApp</th><th>Last verified</th></tr></thead><tbody id="ix-krows"></tbody></table></div>
 </div>
 
+<div data-panel="briefs" hidden>
+<div class="ix-row" style="margin-bottom:12px"><label>Show<select id="ix-bstatus"><option value="open">Open briefs</option><option value="all">All briefs</option></select></label>
+<span class="mute" style="font-size:14px;align-self:center">Record a brief from the club's profile (Clubs tab). Each brief lists matching players with checks.</span></div>
+<div class="ix-scroll"><table class="ix"><thead><tr><th>Brief</th><th>Club</th><th>Position</th><th>Foot</th><th class="n">Fee cap</th><th>Deadline</th><th>Source</th><th>Send to</th><th class="n">Players</th></tr></thead><tbody id="ix-brows"></tbody></table></div>
+</div>
+
 <div data-panel="shortlist" hidden><div class="ix-list" id="ix-short"><p class="mute">Loading…</p></div></div>
 
 <div data-panel="imports" hidden>
@@ -344,6 +373,14 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="notice" id="ix-token" hidden><b>Sportmonks is not connected yet.</b><p>Add the API token on Vercel (project volta-group, Settings, Environment Variables, name SPORTMONKS_API_TOKEN), then redeploy. "Update data" will then work.</p></div>
 <div class="ix-row"><button class="btn" id="ix-sync" type="button">Update data</button><span class="ix-status" id="ix-syncmsg"></span></div>
 <p class="mute" style="font-size:14px">Leagues, clubs and transfers refresh weekly, squads and player stats daily. A full first load takes a while because Sportmonks allows a set number of requests an hour. If it stops at the limit, press the button again later and it carries on from where it stopped.</p>
+<h3 style="margin-top:24px">Snapshots older than 30 days</h3><div id="ix-stale" class="ix-log"></div>
+<h3 style="margin-top:24px">Exchange rates</h3><p class="mute" style="font-size:14px">Used to compare values and fee caps in different currencies. Each rate keeps its date.</p><div id="ix-fx"></div>
+<form class="ix-row" id="ix-fxf"><label>Currency<select name="currency"><option>GBP</option><option>USD</option></select></label><label>Euros per unit<input name="eur_per_unit" type="number" step="0.0001" min="0" required style="width:110px"></label><label>Rate date<input type="date" name="rate_date"></label><label>Source<input name="source" maxlength="120" placeholder="e.g. ECB reference rate"></label><button class="btn ghost" type="submit">Save rate</button></form>
+<h3 style="margin-top:24px">League data coverage</h3><p class="mute" style="font-size:14px">Which data each provider has for a league, e.g. no physical tracking data in the Gibraltar Football League.</p><div id="ix-cov"></div>
+<form class="ix-row" id="ix-covf"><label>League<input name="league" required maxlength="120"></label><label>Season<input name="season" maxlength="20" style="width:100px"></label><label>Provider<select name="provider"><option>Comparisonator</option><option>Sportmonks</option></select></label>
+<label>Data type<select name="data_type"><option>Physical tracking</option><option>xG</option><option>Events</option><option>Duels</option></select></label><label>Available<select name="available"><option value="false">No</option><option value="true">Yes</option></select></label><label>Checked<input type="date" name="checked_on"></label><button class="btn ghost" type="submit">Save</button></form>
+<h3 style="margin-top:24px">Metric dictionary</h3><p class="mute" style="font-size:14px">One list of metric names, units and providers used by the app and by Claude. Per-90 figures are kept apart from totals.</p><div id="ix-met" class="ix-scroll"></div>
+<h3 style="margin-top:24px">Claude connector</h3><div class="notice"><p style="margin:0">Add Volta's database to Claude as a custom connector using the address <b>https://voltasports.co.uk/mcp/</b> followed by the connector key set on Vercel (VOLTA_MCP_KEY). Claude can then search players, clubs, briefs and snapshots, and saves snapshots, reports and notes only after you say "save it". Every question is logged.</p></div>
 <h3 style="margin-top:24px">Leagues we track</h3><p class="mute" style="font-size:14px">Untick a league to leave it out of searches and updates.</p>
 <div class="ix-leagues" id="ix-lg"></div>
 <h3 style="margin-top:24px">Recent updates</h3><div class="ix-log" id="ix-log"></div>
@@ -367,27 +404,44 @@ var rows=[],cmp=[],meta=null;
 $$('.ix-tabs button').forEach(function(b){b.onclick=function(){
  $$('.ix-tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b);});
  $$('[data-panel]').forEach(function(p){p.hidden=p.dataset.panel!==b.dataset.tab;});
- if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='clubs')loadClubs(); if(b.dataset.tab==='contacts')loadContacts(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
+ if(b.dataset.tab==='shortlist')loadShort(); if(b.dataset.tab==='clubs')loadClubs(); if(b.dataset.tab==='contacts')loadContacts(); if(b.dataset.tab==='briefs')loadBriefs(); if(b.dataset.tab==='imports')loadImports(); if(b.dataset.tab==='data')loadMeta();
 };});
 
 // Search
-var t;function search(){clearTimeout(t);t=setTimeout(function(){
- var f=new FormData($('#ix-f')),p=new URLSearchParams();f.forEach(function(v,k){if(v!=='')p.set(k,v);});
+var t,total=0,vf=null;function params(){var f=new FormData($('#ix-f')),p=new URLSearchParams();f.forEach(function(v,k){if(v!==''){
+  if((k==='value_max'||k==='value_min')&&v!=='')v=String(Number(v)*1e6);p.set(k,v);}});
+ if(!p.get('value_max')&&!p.get('value_min'))p.delete('include_unknown');return p;}
+function search(){clearTimeout(t);t=setTimeout(function(){
+ var p=params();try{localStorage.setItem('ix-search',JSON.stringify(formState()));}catch(e){}
  $('#ix-count').textContent='Searching…';
- api('/api/intel?'+p.toString()).then(function(j){rows=j;draw();}).catch(function(){$('#ix-count').textContent='The database could not be reached. Try again in a moment.';});
+ api('/api/intel?'+p.toString()).then(function(j){rows=j.rows;total=j.total;vf=j.value_filter;draw();}).catch(function(){$('#ix-count').textContent='The database could not be reached. Try again in a moment.';});
 },250);}
+function money2(v){return v==null?'':'€'+(v>=1e6?(Math.round(v/1e4)/100)+'m':Math.round(v/1e3)+'k');}
 function draw(){
- $('#ix-count').textContent=rows.length?(rows.length+(rows.length>=100?'+':'')+' players, latest season of each league. Click a player for the full profile, tick up to 3 to compare.'):'No players match these filters.';
- $('#ix-rows').innerHTML=rows.map(function(r,i){
-  return '<tr data-i="'+i+'"><td><input type="checkbox" class="ix-c" data-id="'+r.id+'" aria-label="Compare '+esc(r.name)+'"'+(cmp.indexOf(r.id)>-1?' checked':'')+'></td>'
+ var unk=rows.filter(function(r){return r.value_eur==null;}).length;
+ $('#ix-count').textContent=total?(total.toLocaleString('en-GB')+' player'+(total>1?'s':'')+' match'+(total>1?'':'es')+(rows.length<total?' (showing '+rows.length+')':'')+(vf&&unk?', '+unk+' with value unknown':'')+'. Click a player for the full profile, tick up to 3 to compare.'):'No players match these filters.';
+ var ordered=vf?rows.filter(function(r){return r.value_eur!=null;}).concat(rows.filter(function(r){return r.value_eur==null;})):rows,lastKnown=true;
+ $('#ix-rows').innerHTML=ordered.map(function(r){var i=rows.indexOf(r),sep='';
+  if(vf&&lastKnown&&r.value_eur==null){lastKnown=false;sep='<tr class="ix-sep"><td colspan="14" style="background:#f6f4ef;font-weight:700;cursor:default">Value unknown</td></tr>';}
+  return sep+'<tr data-i="'+i+'"><td><input type="checkbox" class="ix-c" data-id="'+r.id+'" aria-label="Compare '+esc(r.name)+'"'+(cmp.indexOf(r.id)>-1?' checked':'')+'></td>'
   +'<td><div class="ix-p"><img src="'+esc(r.image||'')+'" alt="" loading="lazy"><div>'+(r.shortlisted?'<span class="ix-star" title="On a shortlist">★ </span>':'')+'<b>'+esc(r.display_name||r.name)+'</b><small>'+(r.nationality_image?'<img class="ix-badge" src="'+esc(r.nationality_image)+'" alt="">':'')+esc(r.nationality||'')+'</small></div></div></td>'
   +'<td>'+(r.team_image?'<img class="ix-badge" src="'+esc(r.team_image)+'" alt="">':'')+esc(r.team||'')+'<small style="display:block;color:var(--ink-2)">'+esc(r.league||'')+(r.season?' · '+esc(r.season):'')+'</small></td>'
-  +'<td>'+esc(r.position||'')+'</td><td class="n">'+num(r.age)+'</td><td class="n">'+num(r.apps)+'</td><td class="n">'+num(r.minutes)+'</td><td class="n">'+num(r.goals)+'</td><td class="n">'+num(r.assists)+'</td><td class="n">'+num(r.ga90,2)+'</td><td class="n">'+num(r.rating,2)+'</td></tr>';
+  +'<td>'+esc(r.detailed_position||r.position||'')+(r.position_match==='secondary'?' <small class="ix-tag">secondary</small>':'')+((r.other_positions||[]).length?'<small style="display:block;color:var(--ink-2)">also '+esc(r.other_positions.join(', '))+'</small>':'')+'</td>'
+  +'<td>'+esc(r.foot?r.foot.charAt(0).toUpperCase()+r.foot.slice(1):'–')+'</td><td class="n">'+num(r.age)+'</td><td class="n">'+num(r.apps)+'</td><td class="n">'+num(r.minutes)+'</td><td class="n">'+num(r.goals)+'</td><td class="n">'+num(r.assists)+'</td><td class="n">'+num(r.ga90,2)+'</td><td class="n">'+num(r.rating,2)+'</td>'
+  +'<td class="n">'+(r.value_eur==null?'<span class="mute">Unknown</span>':'<b>'+money2(Number(r.value_eur))+'</b><small style="display:block;color:var(--ink-2)">'+esc(r.value_source)+' · '+esc(String(r.value_date).slice(0,10))+'</small>')+'</td></tr>';
  }).join('');
 }
+function formState(){var o={};$$('#ix-f [name]').forEach(function(el){o[el.name]=el.type==='checkbox'?el.checked:el.value;});return o;}
+function setForm(o){$$('#ix-f [name]').forEach(function(el){if(!(el.name in o))return;if(el.type==='checkbox')el.checked=!!o[el.name];else el.value=o[el.name];});}
+$('#ix-reset').onclick=function(){$('#ix-f').reset();$('#ix-f').sort.value='';search();};
+$('#ix-savesearch').onclick=function(){var n=prompt('Name this search, e.g. "Left wingers under €2m"');if(!n)return;api('/api/intel',{action:'search_save',name:n,params:formState(),by:me}).then(loadSaved);};
+function loadSaved(){api('/api/intel?view=lists').then(function(j){window.__lists=j;$('#ix-saved').innerHTML='<option value="">Saved searches</option>'+j.searches.map(function(x){return '<option value="'+x.id+'">'+esc(x.name)+'</option>';}).join('');});}
+$('#ix-saved').onchange=function(){var x=(window.__lists.searches||[]).find(function(s){return s.id===this.value;},this);if(x){setForm(x.params);search();}};
+try{var _st=JSON.parse(localStorage.getItem('ix-search')||'null');if(_st)setForm(_st);}catch(e){}
 $('#ix-f').addEventListener('input',search);
 $$('th[data-s]').forEach(function(th){th.onclick=function(){$('#ix-f').sort.value=th.dataset.s;search();};});
 $('#ix-rows').addEventListener('click',function(e){
+ if(e.target.closest('.ix-sep'))return;
  if(e.target.classList.contains('ix-c')){var id=+e.target.dataset.id;var k=cmp.indexOf(id);
   if(k>-1)cmp.splice(k,1);else{if(cmp.length>=3){e.target.checked=false;return;}cmp.push(id);} compare();return;}
  var tr=e.target.closest('tr');if(tr)openPlayer(rows[+tr.dataset.i].id);
@@ -483,6 +537,7 @@ function loadMeta(){return api('/api/intel?view=meta').then(function(j){meta=j;
  var c=j.counts;$('#ix-counts').innerHTML=[['Players',c.players],['Clubs',c.teams],['Leagues tracked',c.leagues],['On shortlists',c.shortlisted]].map(function(x){return '<div><b>'+num(x[1])+'</b><span>'+x[0]+'</span></div>';}).join('');
  $('#ix-token').hidden=j.token;
  $('#ix-lg').innerHTML=j.leagues.length?j.leagues.map(function(l){return '<label><input type="checkbox" data-l="'+l.id+'"'+(l.tracked?' checked':'')+'> '+esc(l.name)+' <span class="mute">'+esc(l.country||'')+(l.teams?' · '+l.synced+'/'+l.teams+' clubs':'')+'</span></label>';}).join(''):'<p class="mute">Leagues appear after the first update.</p>';
+ loadLists();
  $('#ix-log').innerHTML=j.log.map(function(x){return '<div>'+new Date(x.at).toLocaleString('en-GB')+' · '+esc(x.step)+': '+esc(x.detail)+'</div>';}).join('');
  fill(j);return j;});}
 function fill(j){
@@ -528,8 +583,11 @@ function teamPicker(input,onPick){var box=document.createElement('ul');box.hidde
 function voltaPlayer(j){var m=j.meta||{},cur=(j.seasons.find(function(x){return x.position;})||{});
  var h='<h3 style="margin-top:22px">Volta details</h3><form class="ix-form" id="ix-pm">'
  +'<label>Contract until<input type="date" name="contract_until" value="'+d(m.contract_until)+'"></label>'
- +'<label>Market value (€)<input type="number" name="market_value_eur" min="0" step="10000" value="'+(m.market_value_eur||'')+'"></label>'
  +'<label>Availability<select name="availability">'+opt(AVAIL,m.availability)+'</select></label>'
+ +'<label>Primary position (Volta-checked)<select name="primary_position">'+opt(['','Goalkeeper','Centre Back','Left Back','Right Back','Defensive Midfield','Central Midfield','Attacking Midfield','Left Midfield','Right Midfield','Left Wing','Right Wing','Centre Forward','Secondary Striker'],m.primary_position)+'</select><small class="mute">Sportmonks: '+esc(j.player.detailed_position||'not given')+'</small></label>'
+ +'<label>Preferred foot (Volta-checked)<select name="foot_verified">'+opt(['','Left','Right','Both'],m.foot_verified)+'</select><small class="mute">Sportmonks: '+esc(j.player.foot||'not given')+'</small></label>'
+ +'<div class="w"><b style="font-size:13px">Other positions he can play (Volta-checked)</b><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">'+['Centre Back','Left Back','Right Back','Defensive Midfield','Central Midfield','Attacking Midfield','Left Midfield','Right Midfield','Left Wing','Right Wing','Centre Forward','Secondary Striker'].map(function(x){return '<label style="font-weight:400;display:flex;gap:5px;align-items:center"><input type="checkbox" name="op" value="'+x+'" style="width:auto;margin:0"'+((m.other_positions||[]).indexOf(x)>-1?' checked':'')+'>'+x+'</label>';}).join('')+'</div></div>'
+ +'<label class="w">Comparisonator link or player ID<input name="comparisonator_id" maxlength="300" placeholder="Paste the player\'s Comparisonator page address" value="'+esc(m.comparisonator_id||'')+'"></label>'
  +'<label>Agent or representative<input name="agent_name" maxlength="120" value="'+esc(m.agent_name||'')+'"></label>'
  +'<label>Agent email<input type="email" name="agent_email" maxlength="160" value="'+esc(m.agent_email||'')+'"></label>'
  +'<label>Agent phone / WhatsApp<input name="agent_phone" maxlength="60" value="'+esc(m.agent_phone||'')+'"></label>'
@@ -538,7 +596,8 @@ function voltaPlayer(j){var m=j.meta||{},cur=(j.seasons.find(function(x){return 
  +'<div class="w"><b style="font-size:13px">Target clubs</b><div id="ix-tc">'+(j.targets||[]).map(function(t){return chip(t);}).join('')+'</div>'
  +'<label style="display:block;margin-top:6px">Add a target club<input id="ix-tcadd" placeholder="Type a club name" autocomplete="off"></label></div>'
  +'<div class="w"><button class="btn" type="submit">Save Volta details</button>'+(m.updated_at?' <span class="mute" style="font-size:13px">Last saved '+esc(d(m.updated_at))+(m.updated_by?' by '+esc(m.updated_by):'')+'</span>':'')+'</div></form>';
- h+='<h4 style="margin-top:18px">Clubs that could suit '+esc(cur.position?cur.position.toLowerCase():'this player')+'</h4><p class="mute" style="font-size:13px">Clubs that told us they need this position come first, then clubs we already work with, then clubs in the same league and country with the fewest players used in this position.</p>'
+ h+=playerExtras(j);
+ h+='<h4 style="margin-top:18px">Possible squad gaps (inferred, verify before approaching)</h4><p class="mute" style="font-size:13px">These are not confirmed needs. Clubs that told us they need this position come first, then clubs we already work with, then clubs in the same league and country with the fewest '+esc(cur.position?cur.position.toLowerCase()+'s':'players')+' used.</p>'
  +((j.suggested||[]).length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Club</th><th>League</th><th class="n">'+esc(cur.position||'')+'s used</th><th>Needs</th><th class="n">Contacts</th></tr></thead><tbody>'
  +j.suggested.map(function(c){return '<tr data-club="'+c.id+'"><td><a href="#" data-club="'+c.id+'">'+esc(c.name)+'</a>'+(c.relationship&&c.relationship!=='none'?' <span class="ix-star">★</span>':'')+'</td><td>'+esc(c.league)+'<small style="display:block;color:var(--ink-2)">'+esc(c.country||'')+'</small></td><td class="n">'+c.players+'</td><td>'+esc(c.needs||'')+'</td><td class="n">'+c.contacts+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute">No suggestions yet.</p>');
  h+='<h4 style="margin-top:18px">Communication about this player</h4>'+entries(j.log||[])+logForm('<input type="hidden" name="player_ref">');
@@ -548,10 +607,12 @@ function wirePlayer(j){var p=j.player,f=$('#ix-pm');if(!f)return;
  teamPicker($('#ix-tcadd'),function(t){if(!$('#ix-tc [data-id="'+t.id+'"]'))$('#ix-tc').insertAdjacentHTML('beforeend',chip(t));$('#ix-tcadd').value='';});
  $('#ix-tc').addEventListener('click',function(e){if(e.target.dataset.rmchip)e.target.closest('.ix-chip').remove();});
  f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('button[type=submit]');b.textContent='Saving…';
-  var body={action:'player_meta_save',player_id:p.id,by:me,target_club_ids:$$('#ix-tc .ix-chip').map(function(c){return +c.dataset.id;})};
-  ['contract_until','market_value_eur','availability','agent_name','agent_email','agent_phone','suitability','notes'].forEach(function(k){body[k]=f[k].value;});
+  var body={action:'player_meta_save',player_id:p.id,by:me,target_club_ids:$$('#ix-tc .ix-chip').map(function(c){return +c.dataset.id;}),
+   other_positions:$$('#ix-pm input[name=op]:checked').map(function(c){return c.value;})};
+  ['contract_until','availability','agent_name','agent_email','agent_phone','suitability','notes','primary_position','foot_verified','comparisonator_id'].forEach(function(k){body[k]=f[k].value;});
   api('/api/intel',body).then(function(){b.textContent='Saved';setTimeout(function(){b.textContent='Save Volta details';},1500);}).catch(function(){b.textContent='Not saved, retry';});};
- bindLog($('#ix-dbody .ix-logf'),{player_id:p.id},function(){openPlayer(p.id);});}
+ bindLog($('#ix-dbody .ix-logf'),{player_id:p.id},function(){openPlayer(p.id);});
+ wirePlayerExtras(j);}
 
 // Clubs list
 var ct;function loadClubs(){clearTimeout(ct);ct=setTimeout(function(){var f=new FormData($('#ix-cf')),q=new URLSearchParams({view:'clubs'});f.forEach(function(v,k){if(v!=='')q.set(k,v);});
@@ -579,13 +640,14 @@ function openClub(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';
    +'<label class="w">Typical player profile they sign<textarea name="typical_profile" rows="2" maxlength="2000">'+esc(m.typical_profile||'')+'</textarea></label>'
    +'<label class="w">Notes<textarea name="notes" rows="2" maxlength="4000">'+esc(m.notes||'')+'</textarea></label>'
    +'<div class="w"><button class="btn" type="submit">Save club details</button>'+(m.updated_at?' <span class="mute" style="font-size:13px">Last saved '+esc(d(m.updated_at))+(m.updated_by?' by '+esc(m.updated_by):'')+'</span>':'')+'</div></form>';
+  h+=clubBriefs(j);
   h+='<h4 style="margin-top:18px">Decision-makers</h4>'+(j.contacts.length?j.contacts.map(function(c){return '<div class="ix-entry" style="border-color:#B8860B"><a href="#" data-contact="'+c.id+'"><b>'+esc(c.name)+'</b></a> · '+esc(c.role||'')
    +'<small>'+[c.email?'<a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>':'',c.phone?esc(c.phone):'',c.linkedin?'<a href="'+esc(c.linkedin)+'" target="_blank" rel="noopener">LinkedIn</a>':'',c.last_verified?'verified '+esc(d(c.last_verified)):'not verified'].filter(Boolean).join(' · ')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No decision-makers recorded yet.</p>')
    +'<button class="btn ghost" type="button" id="ix-cadd">Add a decision-maker</button>';
   h+='<h4 style="margin-top:18px">Players Volta is putting forward</h4>'+(j.pushing.length?j.pushing.map(function(p){return '<span class="ix-chip"><a href="#" data-player="'+p.id+'">'+esc(p.display_name||p.name)+'</a>'+(p.availability?' <span class="mute">'+esc(p.availability)+'</span>':'')+'</span>';}).join(''):'<p class="mute" style="font-size:14px">None yet. Add this club as a target on a player\'s profile.</p>');
   h+='<h4 style="margin-top:18px">Communication history</h4>'+entries(j.log)+logForm(j.contacts.length?'<label class="w">With<select name="contact_id"><option value="">Club in general</option>'+j.contacts.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+(c.role?' ('+esc(c.role)+')':'')+'</option>';}).join('')+'</select></label>':'');
   h+='<h4 style="margin-top:18px">Squad</h4><div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Player</th><th>Position</th><th class="n">Age</th><th class="n">Mins</th><th class="n">G</th><th class="n">A</th><th>Contract</th></tr></thead><tbody>'
-   +j.squad.map(function(p){return '<tr><td><a href="#" data-player="'+p.id+'">'+esc(p.display_name||p.name)+'</a></td><td>'+esc(p.position||'')+'</td><td class="n">'+num(p.age)+'</td><td class="n">'+num(p.minutes)+'</td><td class="n">'+num(p.goals)+'</td><td class="n">'+num(p.assists)+'</td><td>'+esc(d(p.contract_until))+'</td></tr>';}).join('')+'</tbody></table></div>';
+   +j.squad.map(function(p){return '<tr><td><a href="#" data-player="'+p.id+'">'+esc(p.display_name||p.name)+'</a></td><td>'+esc(p.detailed_position||p.position||'')+'</td><td class="n">'+num(p.age)+'</td><td class="n">'+num(p.minutes)+'</td><td class="n">'+num(p.goals)+'</td><td class="n">'+num(p.assists)+'</td><td>'+esc(d(p.contract_until))+'</td></tr>';}).join('')+'</tbody></table></div>';
   h+='<h4 style="margin-top:18px">Transfers (last 3 years)</h4>'+(j.transfers.length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Date</th><th>Player</th><th>Direction</th><th>Other club</th><th>Type</th><th class="n">Fee</th></tr></thead><tbody>'
    +j.transfers.map(function(x){var inn=x.to_team_id===t.id;return '<tr><td>'+esc(d(x.date))+'</td><td>'+(x.player_id?'<a href="#" data-player="'+x.player_id+'">'+esc(x.player_name||'')+'</a>':esc(x.player_name||''))+'</td><td>'+(inn?'In':'Out')+'</td><td>'+esc(inn?x.from_name:x.to_name)+'</td><td>'+esc(x.type||'')+'</td><td class="n">'+money(x.amount)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute" style="font-size:14px">No transfers loaded yet. Press "Update data" on the Data and updates tab to load them.</p>');
   $('#ix-dbody').innerHTML=h;
@@ -593,6 +655,7 @@ function openClub(id){$('#ix-dbody').innerHTML='<p class="mute">Loading…</p>';
    var body={action:'club_meta_save',team_id:t.id,by:me};['relationship','level','budget_band','needs','typical_profile','notes'].forEach(function(k){body[k]=f[k].value;});
    api('/api/intel',body).then(function(){b.textContent='Saved';setTimeout(function(){b.textContent='Save club details';},1500);}).catch(function(){b.textContent='Not saved, retry';});};
   $('#ix-cadd').onclick=function(){contactForm({team_id:t.id,team:t.name});};
+  wireClubBriefs(j);
   bindLog($('#ix-dbody .ix-logf'),{team_id:t.id},function(){openClub(t.id);});
  }).catch(function(){$('#ix-dbody').innerHTML='<p>This club could not load.</p>';});}
 
@@ -640,6 +703,131 @@ document.addEventListener('click',function(e){var a=e.target.closest('[data-club
 // Fill the club-tab league filter from the data status
 var _fill=fill;fill=function(j){_fill(j);var cl=$('#ix-cleague'),v=cl.value;cl.innerHTML='<option value="">Any</option>'+j.leagues.filter(function(l){return l.tracked;}).map(function(l){return '<option value="'+l.id+'">'+esc(l.name)+(l.country?' ('+esc(l.country)+')':'')+'</option>';}).join('');cl.value=v;};
 
+// ---- Values, Comparisonator snapshots, reports, briefs (Yela's blueprint v2) ----
+var DPOS=['Goalkeeper','Centre Back','Left Back','Right Back','Defensive Midfield','Central Midfield','Attacking Midfield','Left Midfield','Right Midfield','Left Wing','Right Wing','Centre Forward','Secondary Striker'];
+function eur(v){return v==null?'Unknown':'€'+Number(v).toLocaleString('en-GB',{maximumFractionDigits:0});}
+function amt(a,c){return a==null?'Unknown':(c&&c!=='EUR'?c+' ':'€')+Number(a).toLocaleString('en-GB');}
+function cmpLink(m,p,season){var id=(m&&m.comparisonator_id)||'';
+ if(/^https?:\/\//.test(id))return '<a class="btn ghost" href="'+esc(id)+'" target="_blank" rel="noopener">Review in Comparisonator</a>';
+ return '<span class="mute" style="font-size:13px">Review in Comparisonator: no saved link'+(id?' (ID '+esc(id)+')':'')+'. Search manually for <b>'+esc(p.name)+'</b>'+(p.dob?', born '+esc(String(p.dob).slice(0,10)):'')+(season&&season.team?', '+esc(season.team):'')+'.</span>';}
+
+function playerExtras(j){var p=j.player,m=j.meta||{},s0=j.seasons[0]||{},h='';
+ // Find clubs: confirmed open briefs first
+ h+='<h3 style="margin-top:22px">Find clubs: open briefs that fit</h3>'+((j.open_briefs||[]).length?j.open_briefs.map(function(b){return '<div class="ix-entry" style="border-color:'+(b.status==='outside'?'#a33':b.status==='check'?'#B8860B':'#1a7f37')+'"><a href="#" data-club="'+b.team_id+'"><b>'+esc(b.team)+'</b></a> · '+esc(b.position)+(b.fee_cap!=null?' · cap '+amt(b.fee_cap,b.fee_currency):'')+(b.deadline?' · deadline '+esc(d(b.deadline)):'')+' · <span class="ix-tag">'+esc(b.source)+'</span>'
+  +'<small>'+esc(b.action)+(b.contact_name?' · send to '+esc(b.contact_name)+(b.contact_role?' ('+esc(b.contact_role)+')':''):'')+'</small> <a href="#" data-brief="'+b.id+'">Open brief</a></div>';}).join(''):'<p class="mute" style="font-size:14px">No open briefs for his positions yet.</p>');
+ // Values
+ h+='<h3 style="margin-top:22px">Value</h3><p class="mute" style="font-size:13px">Estimated values only. Asking prices are recorded against a club brief; past fees are in transfer history.</p>';
+ h+=(j.valuations||[]).length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>Source</th><th class="n">Value</th><th>Date</th><th>By</th><th>Note</th></tr></thead><tbody>'+j.valuations.map(function(v){
+  return '<tr><td>'+esc(v.source)+'</td><td class="n">'+amt(v.amount,v.currency)+(v.currency!=='EUR'?'<small style="display:block" class="mute">'+eur(v.amount_eur)+' at '+esc(v.fx_rate)+'</small>':'')+'</td><td>'+esc(d(v.effective_on))+((Date.now()-new Date(v.effective_on))>180*864e5?' <span class="ix-stale">old</span>':'')+'</td><td>'+esc(v.by||'')+'</td><td>'+esc(v.rationale||'')+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute" style="font-size:14px">Value unknown.</p>';
+ h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Add a value</summary><form class="ix-form" id="ix-val" style="margin-top:8px"><label>Source<select name="source"><option>Volta estimate</option><option>TM Value</option><option>COMPA Value</option></select></label>'
+  +'<label>Date<input type="date" name="effective_on" value="'+today()+'"></label><label>Amount<input type="number" name="amount" min="0" step="1000" required></label><label>Currency<select name="currency"><option>EUR</option><option>GBP</option><option>USD</option></select></label>'
+  +'<label class="w">Reason (required for a Volta estimate)<input name="rationale" maxlength="2000"></label><div class="w"><button class="btn" type="submit">Save value</button></div></form></details>';
+ // Snapshots
+ var snaps=j.snapshots||[],groups={},order=[];snaps.forEach(function(s){if(!groups[s.settings_key]){groups[s.settings_key]=[];order.push(s.settings_key);}groups[s.settings_key].push(s);});
+ h+='<h3 style="margin-top:22px">Comparisonator snapshots</h3><div style="margin:6px 0 10px">'+cmpLink(m,p,s0)+'</div>';
+ h+=order.length?order.map(function(k){var g=groups[k],s=g[0],metrics={};g.slice().reverse().forEach(function(x){x.metrics.forEach(function(mm){var key=mm.metric+' ('+mm.unit+')';(metrics[key]=metrics[key]||{})[x.id]=mm;});});
+  var head='<b>'+esc(s.target_league||'League not set')+(s.comparison_club?' · '+esc(s.comparison_club)+' squad':'')+'</b> · '+esc((s.positions||[]).join(' + ')||'positions not set')+' · '+esc(s.basis)+' · '+(s.age_min==null&&s.age_max==null?'all ages':'ages '+(s.age_min||0)+'–'+(s.age_max||''))+(s.pool_size?' · pool '+s.pool_size:'')+(s.coverage_flags&&s.coverage_flags.length?' · <span class="ix-stale">'+esc(s.coverage_flags.join(', '))+'</span>':'');
+  var cols=g.slice(0,5).reverse();
+  return '<div class="ix-cmp" style="margin:10px 0;padding:12px"><div style="font-size:14px">'+head+'</div><div class="ix-scroll" style="margin-top:8px"><table class="ix" style="min-width:0"><thead><tr><th>Metric</th>'+cols.map(function(c){return '<th class="n">'+esc(d(c.captured_on))+(c.stale?' <span class="ix-stale">stale</span>':'')+'<small style="display:block;font-weight:400">'+(c.matches!=null?c.matches+' m, ':'')+(c.minutes!=null?c.minutes+' min':'')+'</small></th>';}).join('')+'</tr></thead><tbody>'
+   +Object.keys(metrics).map(function(mk){return '<tr><td>'+esc(mk)+'</td>'+cols.map(function(c){var x=metrics[mk][c.id];return '<td class="n">'+(x?esc(x.value)+(x.rank?'<small style="display:block" class="mute">'+x.rank+(x.pool?' of '+x.pool:'')+'</small>':''):'–')+'</td>';}).join('')+'</tr>';}).join('')
+   +(cols.some(function(c){return c.tm_value_eur!=null;})?'<tr><td>TM Value</td>'+cols.map(function(c){return '<td class="n">'+eur(c.tm_value_eur)+'</td>';}).join('')+'</tr>':'')+'</tbody></table></div>'
+   +'<small class="mute">'+g.length+' capture'+(g.length>1?'s':'')+' with identical settings. Latest by '+esc(s.captured_by||'?')+' ('+esc(s.method||'')+').</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No snapshots saved yet.</p>';
+ h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Add a snapshot by hand</summary><form class="ix-form" id="ix-snap" style="margin-top:8px">'
+  +'<label>Capture date<input type="date" name="captured_on" value="'+today()+'"></label><label>Target league<input name="target_league" maxlength="120" required></label>'
+  +'<label>Season<input name="season" maxlength="20" placeholder="2026/2027"></label><label>Comparison club (if a squad)<input name="comparison_club" maxlength="120"></label>'
+  +'<label>Positions ticked<input name="positions" placeholder="CF + LW + RW" required></label><label>Calculation basis<select name="basis"><option>AVG/90</option><option>Per match</option><option>Total</option></select></label>'
+  +'<label>Age from<input type="number" name="age_min" min="0" max="45"></label><label>Age to<input type="number" name="age_max" min="0" max="45"></label>'
+  +'<label>Player matches<input type="number" name="matches" min="0"></label><label>Player minutes<input type="number" name="minutes" min="0"></label>'
+  +'<label>Pool size<input type="number" name="pool_size" min="0"></label><label>TM Value (€)<input type="number" name="tm_value_eur" min="0" step="1000"></label>'
+  +'<label class="w">Missing data in this league<input name="coverage_flags" placeholder="e.g. no physical data"></label>'
+  +'<label class="w">Metrics, one per line: Metric | unit | value | rank | pool<textarea name="metrics" rows="5" placeholder="Ground duels won | % | 55 | 6 | 43&#10;Expected goals (xG) | per 90 | 0.59 | 12 | 43"></textarea></label>'
+  +'<label class="w">Notes<input name="notes" maxlength="4000"></label><div class="w"><button class="btn" type="submit">Save snapshot</button> <span class="mute" style="font-size:13px">Snapshots are never overwritten.</span></div></form></details>';
+ // Reports
+ h+='<h3 style="margin-top:22px">Reports</h3>'+((j.reports||[]).length?j.reports.map(function(r){return '<div class="ix-entry"><b>'+esc(r.title)+'</b> · v'+r.version+' · '+esc(d(r.created_at))+(r.type?' · '+esc(r.type):'')+(r.out_of_date?' · <span class="ix-stale">out of date: newer snapshots exist</span>':'')
+  +'<small>'+(r.file_url?'<a href="'+esc(r.file_url)+'" target="_blank" rel="noopener">Open file</a> · ':'')+'prepared by '+esc(r.prepared_by||'?')+(r.reviewed_by?', reviewed by '+esc(r.reviewed_by):'')+((r.snapshot_ids||[]).length?' · '+r.snapshot_ids.length+' snapshot'+(r.snapshot_ids.length>1?'s':''):'')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No reports saved yet.</p>')
+  +'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Save a report</summary><form class="ix-form" id="ix-rep" style="margin-top:8px"><label class="w">Title<input name="title" maxlength="200" required></label>'
+  +'<label>Type<select name="type"><option>League comparison</option><option>Club fit</option><option>MCO pathway</option><option>Player dossier</option><option>Other</option></select></label><label>Link to the file<input name="file_url" type="url" maxlength="500"></label>'
+  +'<label>Reviewed by<input name="reviewed_by" maxlength="60"></label><label>May be shared with<input name="share_with" maxlength="500"></label>'
+  +(snaps.length?'<div class="w"><b style="font-size:13px">Snapshots it relies on</b>'+snaps.slice(0,20).map(function(s){return '<label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" name="snap" value="'+s.id+'" style="width:auto;margin:0">'+esc(d(s.captured_on))+' · '+esc(s.target_league||'')+' · '+esc((s.positions||[]).join('+'))+'</label>';}).join('')+'</div>':'')
+  +'<div class="w"><button class="btn" type="submit">Save report</button></div></form></details>';
+ return h;}
+
+function wirePlayerExtras(j){var p=j.player;
+ var vf=$('#ix-val');if(vf)vf.onsubmit=function(e){e.preventDefault();var b=vf.querySelector('button');if(vf.source.value==='Volta estimate'&&!vf.rationale.value){b.textContent='Add a reason first';return;}
+  b.textContent='Saving…';api('/api/intel',{action:'valuation_add',player_id:p.id,source:vf.source.value,amount:vf.amount.value,currency:vf.currency.value,effective_on:vf.effective_on.value,rationale:vf.rationale.value,by:me})
+  .then(function(){openPlayer(p.id);}).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};
+ var sf=$('#ix-snap');if(sf)sf.onsubmit=function(e){e.preventDefault();var b=sf.querySelector('button');
+  var metrics=sf.metrics.value.split('\n').map(function(l){var x=l.split('|').map(function(y){return y.trim();});return x[0]?{metric:x[0],unit:x[1]||'',value:x[2],rank:x[3],pool:x[4]}:null;}).filter(Boolean);
+  if(!metrics.length){b.textContent='Add at least one metric';return;}
+  var body={action:'snapshot_save',player_id:p.id,by:me,metrics:metrics,positions:sf.positions.value.split(/[+,]/),coverage_flags:sf.coverage_flags.value.split(',')};
+  ['captured_on','target_league','season','comparison_club','basis','age_min','age_max','matches','minutes','pool_size','tm_value_eur','notes'].forEach(function(k){body[k]=sf[k].value;});
+  b.textContent='Saving…';api('/api/intel',body).then(function(){openPlayer(p.id);}).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};
+ var rf=$('#ix-rep');if(rf)rf.onsubmit=function(e){e.preventDefault();var b=rf.querySelector('button');
+  b.textContent='Saving…';api('/api/intel',{action:'report_save',player_ids:[p.id],title:rf.title.value,type:rf.type.value,file_url:rf.file_url.value,reviewed_by:rf.reviewed_by.value,share_with:rf.share_with.value,
+   snapshot_ids:$$('#ix-rep input[name=snap]:checked').map(function(c){return c.value;}),by:me}).then(function(){openPlayer(p.id);}).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};}
+
+// ---- Club briefs ----
+function clubBriefs(j){var t=j.team,h='<h3 style="margin-top:18px">Recruitment briefs</h3>';
+ h+=(j.briefs||[]).length?j.briefs.map(function(b){return '<div class="ix-entry" style="border-color:'+(b.status==='open'?'#1a7f37':'#999')+'"><a href="#" data-brief="'+b.id+'"><b>'+esc(b.title||b.position)+'</b></a> · '+esc(b.position)+(b.foot?' · '+esc(b.foot)+' foot':'')+(b.fee_cap!=null?' · cap '+amt(b.fee_cap,b.fee_currency):'')+(b.min_minutes?' · '+b.min_minutes+'+ min':'')
+  +' · <span class="ix-tag">'+esc(b.status)+'</span> <span class="ix-tag">'+esc(b.source)+'</span><small>'+(b.window_name?esc(b.window_name)+' · ':'')+(b.deadline?'deadline '+esc(d(b.deadline))+' · ':'')+(b.contact_name?'send to '+esc(b.contact_name):'no named recipient yet')+' · '+b.candidates+' linked player'+(b.candidates===1?'':'s')+'</small></div>';}).join(''):'<p class="mute" style="font-size:14px">No briefs recorded.</p>';
+ h+='<details><summary style="cursor:pointer;font-weight:600">Record a brief</summary>'+briefForm({team_id:t.id},j.contacts)+'</details>';
+ return h;}
+function briefForm(b,contacts){
+ return '<form class="ix-form ix-bf" style="margin-top:8px"><input type="hidden" name="id" value="'+esc(b.id||'')+'"><input type="hidden" name="team_id" value="'+(b.team_id||'')+'">'
+ +'<label class="w">Title<input name="title" maxlength="160" placeholder="e.g. January first-team left-footed CB" value="'+esc(b.title||'')+'"></label>'
+ +'<label>Position<select name="position" required>'+opt(DPOS,b.position)+'</select></label><label>Status<select name="status">'+opt(['open','draft','paused','filled','expired','closed'],b.status||'open')+'</select></label>'
+ +'<label>Foot<select name="foot">'+opt(['','Left','Right','Either'],b.foot)+'</select></label><label>Foot is<select name="foot_essential"><option value="true"'+(b.foot_essential!==false?' selected':'')+'>Essential</option><option value="false"'+(b.foot_essential===false?' selected':'')+'>Preferred</option></select></label>'
+ +'<label>Fee ceiling<input type="number" name="fee_cap" min="0" step="0.05" value="'+(b.fee_cap!=null?b.fee_cap:'')+'" placeholder="in millions, e.g. 4"></label><label>Currency<select name="fee_currency">'+opt(['EUR','GBP','USD'],b.fee_currency||'EUR')+'</select></label>'
+ +'<label>Minimum league minutes<input type="number" name="min_minutes" min="0" step="90" value="'+(b.min_minutes||'')+'"></label><label>Minutes are<select name="minutes_essential"><option value="false"'+(!b.minutes_essential?' selected':'')+'>Preferred</option><option value="true"'+(b.minutes_essential?' selected':'')+'>Essential</option></select></label>'
+ +'<label>Maximum age<input type="number" name="age_max" min="14" max="45" value="'+(b.age_max||'')+'"></label><label>Deal types<input name="deal_types" maxlength="120" placeholder="Permanent, loan" value="'+esc(b.deal_types||'')+'"></label>'
+ +'<label>Window<input name="window_name" maxlength="60" placeholder="January 2027" value="'+esc(b.window_name||'')+'"></label><label>Submission deadline<input type="date" name="deadline" value="'+d(b.deadline)+'"></label>'
+ +'<label>Source<select name="source">'+opt(['confirmed','reported','inferred'],b.source||'confirmed')+'</select></label>'
+ +'<label>Send submissions to<select name="contact_id"><option value="">Not named yet</option>'+(contacts||[]).map(function(c){return '<option value="'+c.id+'"'+(c.id===b.contact_id?' selected':'')+'>'+esc(c.name)+(c.role?' ('+esc(c.role)+')':'')+'</option>';}).join('')+'</select></label>'
+ +'<label class="w">Recruiter comments (original wording)<textarea name="comments" rows="2" maxlength="4000">'+esc(b.comments||'')+'</textarea></label>'
+ +'<div class="w"><button class="btn" type="submit">'+(b.id?'Save brief':'Record brief')+'</button></div></form>';}
+function bindBriefForm(form,after){if(!form)return;form.onsubmit=function(e){e.preventDefault();var b=form.querySelector('button'),body={action:'brief_save',owner:me};
+ ['id','team_id','title','position','status','foot','foot_essential','fee_cap','fee_currency','min_minutes','minutes_essential','age_max','deal_types','window_name','deadline','source','contact_id','comments'].forEach(function(k){body[k]=form[k].value;});
+ if(body.fee_cap!=='')body.fee_cap=String(Number(body.fee_cap)*1e6);
+ b.textContent='Saving…';api('/api/intel',body).then(function(r){after(r.id);}).catch(function(err){b.textContent=(err&&err.error)||'Not saved, retry';});};}
+function wireClubBriefs(j){bindBriefForm($('#ix-dbody .ix-bf'),function(){openClub(j.team.id);});}
+
+// Brief view: Find players with checks
+var ST={review:['Review','#1a7f37'],check:['Needs checks','#B8860B'],outside:['Outside brief','#a33']};
+function openBrief(id){$('#ix-dbody').innerHTML='<p class="mute">Finding players…</p>';$('#ix-dr').classList.add('open');
+ api('/api/intel?view=brief&id='+id).then(function(j){var b=j.brief,c=j.candidates,h='';
+  h+='<p class="mute" style="margin:0"><a href="#" data-club="'+b.team_id+'">'+esc(b.team)+'</a></p><h3 style="margin:4px 0">'+esc(b.title||b.position)+'</h3>'
+   +'<p style="font-size:14px">'+esc(b.position)+(b.foot?' · '+esc(b.foot)+' foot ('+(b.foot_essential?'essential':'preferred')+')':'')+(b.fee_cap!=null?' · fee cap '+amt(b.fee_cap,b.fee_currency)+' ('+(b.fee_essential?'essential':'preferred')+')':'')+(b.min_minutes?' · '+b.min_minutes+'+ league minutes ('+(b.minutes_essential?'essential':'preferred')+')':'')+' · <span class="ix-tag">'+esc(b.status)+'</span> <span class="ix-tag">'+esc(b.source)+'</span></p>'
+   +'<p class="mute" style="font-size:13px">Fee checks use the asking price recorded here, never an estimated value. Unknowns are kept visible for checking.</p>';
+  ['review','check','outside'].forEach(function(k){var l=c.filter(function(x){return x.status===k;});if(!l.length)return;
+   h+='<h4 style="margin-top:16px;color:'+ST[k][1]+'">'+ST[k][0]+' ('+l.length+')</h4>'+l.slice(0,k==='outside'?20:60).map(function(x){return '<div class="ix-entry" style="border-color:'+ST[k][1]+'"><a href="#" data-player="'+x.id+'"><b>'+esc(x.display_name||x.name)+'</b></a> · '+esc(x.team||'')+' · '+esc(x.detailed_position||'')+' · '+esc(x.foot||'foot unknown')+' · '+(x.minutes!=null?x.minutes+' min':'minutes unknown')+(x.value_eur!=null?' · est. '+eur(x.value_eur)+' ('+esc(x.value_source)+')':'')
+    +'<small>'+esc(x.action)+'</small><form class="ix-row ix-mf" data-p="'+x.id+'" style="margin-top:4px"><label>Asking<input name="asking_amount" type="number" step="0.05" min="0" style="width:90px" value="'+(x.asking_amount!=null?x.asking_amount/1e6:'')+'" placeholder="m"></label>'
+    +'<label>Currency<select name="asking_currency">'+opt(['EUR','GBP','USD'],x.asking_currency||b.fee_currency)+'</select></label><label>Quoted by<input name="asking_source" maxlength="160" style="width:140px" value="'+esc(x.asking_source||'')+'"></label>'
+    +'<label>Stage<select name="stage">'+opt(['review','shortlisted','submitted','feedback','talks','placed','declined'],x.stage||'review')+'</select></label><button class="btn ghost" type="submit">Save</button></form></div>';}).join('');});
+  if(!c.length)h+='<p>No players in the database match this position yet.</p>';
+  h+='<details style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Edit brief</summary>'+briefForm(b,[])+'</details>';
+  $('#ix-dbody').innerHTML=h;
+  $$('#ix-dbody .ix-mf').forEach(function(f){f.onsubmit=function(e){e.preventDefault();var btn=f.querySelector('button');btn.textContent='Saving…';
+   api('/api/intel',{action:'match_save',brief_id:b.id,player_id:+f.dataset.p,asking_amount:f.asking_amount.value===''?'':String(Number(f.asking_amount.value)*1e6),asking_currency:f.asking_currency.value,asking_source:f.asking_source.value,asking_on:today(),stage:f.stage.value,by:me})
+   .then(function(){openBrief(b.id);}).catch(function(){btn.textContent='Not saved, retry';});};});
+  var ef=$('#ix-dbody .ix-bf');if(ef){ef.team_id.value=b.team_id;ef.id.value=b.id;if(ef.fee_cap.value!=='')ef.fee_cap.value=b.fee_cap/1e6;bindBriefForm(ef,function(){openBrief(b.id);});}
+ }).catch(function(){$('#ix-dbody').innerHTML='<p>This brief could not load.</p>';});}
+document.addEventListener('click',function(e){var a=e.target.closest('[data-brief]');if(!a)return;e.preventDefault();openBrief(a.dataset.brief);});
+
+// Briefs tab
+function loadBriefs(){api('/api/intel?view=briefs&status='+($('#ix-bstatus').value||'open')).then(function(r){
+ $('#ix-brows').innerHTML=r.length?r.map(function(b){return '<tr data-brief="'+b.id+'"><td><b>'+esc(b.title||b.position)+'</b></td><td>'+esc(b.team)+'</td><td>'+esc(b.position)+'</td><td>'+esc(b.foot||'')+'</td><td class="n">'+(b.fee_cap!=null?amt(b.fee_cap,b.fee_currency):'–')+'</td><td>'+esc(d(b.deadline))+'</td><td>'+esc(b.source)+'</td><td>'+esc(b.contact_name||'')+'</td><td class="n">'+b.candidates+'</td></tr>';}).join('')
+  :'<tr><td colspan="9">No briefs. Record one from a club profile.</td></tr>';});}
+
+function loadLists(){api('/api/intel?view=lists').then(function(j){window.__lists=j;
+ $('#ix-fx').innerHTML='<p style="font-size:14px">€1 base'+j.fx.map(function(f){return ' · 1 '+esc(f.currency)+' = €'+esc(f.eur_per_unit)+' ('+esc(String(f.rate_date).slice(0,10))+(f.source?', '+esc(f.source):'')+')';}).join('')+(j.fx.length?'':' · <b>No GBP or USD rates yet: values and fee caps in those currencies cannot be compared until a rate is added.</b>')+'</p>';
+ $('#ix-cov').innerHTML=j.coverage.length?'<div class="ix-scroll"><table class="ix" style="min-width:0"><thead><tr><th>League</th><th>Season</th><th>Provider</th><th>Data</th><th>Available</th><th>Checked</th></tr></thead><tbody>'+j.coverage.map(function(c){return '<tr><td>'+esc(c.league)+'</td><td>'+esc(c.season||'')+'</td><td>'+esc(c.provider)+'</td><td>'+esc(c.data_type)+'</td><td>'+(c.available?'Yes':'<b>No</b>')+'</td><td>'+esc(String(c.checked_on).slice(0,10))+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="mute" style="font-size:14px">No coverage checks recorded yet.</p>';
+ $('#ix-met').innerHTML='<table class="ix" style="min-width:0"><thead><tr><th>Metric</th><th>Unit</th><th>Provider</th><th>Definition</th></tr></thead><tbody>'+j.metrics.map(function(m){return '<tr><td>'+esc(m.name)+'</td><td>'+esc(m.unit)+'</td><td>'+esc(m.provider)+'</td><td style="white-space:normal">'+esc(m.definition||'')+'</td></tr>';}).join('')+'</tbody></table>';
+ $('#ix-saved').innerHTML='<option value="">Saved searches</option>'+j.searches.map(function(x){return '<option value="'+x.id+'">'+esc(x.name)+'</option>';}).join('');});
+ api('/api/intel?view=stale').then(function(r){$('#ix-stale').innerHTML=r.length?r.map(function(x){return '<div><a href="#" data-player="'+x.player_id+'">'+esc(x.name)+'</a> · latest '+esc(String(x.latest).slice(0,10))+' ('+x.age_days+' days)'+(x.owner?' · '+esc(x.owner):'')+'</div>';}).join(''):'None.';});}
+$('#ix-fxf').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'fx_save',currency:f.currency.value,eur_per_unit:f.eur_per_unit.value,rate_date:f.rate_date.value,source:f.source.value}).then(loadLists);};
+$('#ix-covf').onsubmit=function(e){e.preventDefault();var f=e.target;api('/api/intel',{action:'coverage_save',league:f.league.value,season:f.season.value,provider:f.provider.value,data_type:f.data_type.value,available:f.available.value,checked_on:f.checked_on.value}).then(function(){f.reset();loadLists();});};
+$('#ix-bstatus').onchange=loadBriefs;
+loadSaved();
 loadMeta().then(search).catch(search);
 })();
 </script>

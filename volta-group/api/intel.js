@@ -1,7 +1,8 @@
 // Volta Intelligence read API: search players, player profile, shortlists, imported data, data status.
 // Protected by middleware.js (partner password).
 import { sql, json } from './_db.js';
-import { ensureIntel } from './_intel_db.js';
+import { ensureIntel, POSITIONS, resolvePosition } from './_intel_db.js';
+import * as Q from './_intel_q.js';
 
 const SORTS = {
   rating: 'ps.rating desc nulls last', minutes: 'ps.minutes desc nulls last', goals: 'ps.goals desc nulls last',
@@ -64,7 +65,10 @@ export async function GET(request) {
       const log = await sql`select i.*, c.name contact_name, t.name team_name from intel_interactions i
         left join intel_contacts c on c.id = i.contact_id left join intel_teams t on t.id = i.team_id
         where i.player_id = ${id} order by i.at desc limit 30`;
-      return json({ player: p, seasons, shortlist, imports, meta: meta || null, targets, suggested, log });
+      const [valuations, snapshots, reports, clubs] = await Promise.all([Q.valuationsFor(id), Q.snapshotsFor(id), Q.reportsFor({ player_id: id }),
+        Q.findClubsForPlayer(id).catch(() => ({ open_briefs: [] }))]);
+      return json({ player: p, seasons, shortlist, imports, meta: meta || null, targets, suggested, log, valuations, snapshots, reports,
+        open_briefs: clubs.open_briefs });
     }
 
     if (view === 'shortlist') {
@@ -82,6 +86,21 @@ export async function GET(request) {
         : await sql`select id, source, file_name, row_no, player_name, team_name, data, created_at from intel_imports order by created_at desc limit 300`;
       const files = await sql`select source, file_name, count(*)::int rows, max(created_at) at from intel_imports group by 1, 2 order by 4 desc`;
       return json({ rows, files });
+    }
+
+    if (view === 'briefs') return json(await Q.listBriefs({ status: q.get('status') || 'open', position: q.get('position') }));
+    if (view === 'brief') {
+      const id = q.get('id') || '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Bad request' }, 400);
+      return json(await Q.findPlayersForBrief(id));
+    }
+    if (view === 'stale') return json(await Q.staleSnapshots(int(q.get('days'), 30)));
+    if (view === 'reports') return json(await Q.reportsFor({}));
+    if (view === 'lists') {
+      const [metrics, coverage, fx, searches] = await Promise.all([sql`select * from intel_metrics order by provider, name`,
+        sql`select * from intel_coverage order by league, provider, data_type`, sql`select * from intel_fx order by currency`,
+        sql`select * from intel_saved_searches order by created_at desc limit 50`]);
+      return json({ metrics, coverage, fx, searches, positions: POSITIONS.map((p) => ({ name: p.name, group: p.group, aliases: p.aliases })) });
     }
 
     if (view === 'clubs') {
@@ -113,6 +132,8 @@ export async function GET(request) {
       if (!team) return json({ error: 'Not found' }, 404);
       const [meta] = await sql`select * from intel_club_meta where team_id = ${id}`;
       const squad = await sql`select p.id, p.name, p.display_name, p.image, extract(year from age(p.dob))::int age, p.nationality,
+          coalesce(pm.primary_position, p.detailed_position) detailed_position, coalesce(pm.foot_verified, p.foot) foot,
+          (select v.amount_eur from intel_valuations v where v.player_id = p.id order by v.effective_on desc limit 1) value_eur,
           ps.position, ps.apps, ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, pm.contract_until
         from intel_player_seasons ps join intel_players p on p.id = ps.player_id
         join intel_leagues l on l.id = ps.league_id and ps.season_id = coalesce(l.data_season_id, l.current_season_id)
@@ -125,7 +146,9 @@ export async function GET(request) {
         where i.team_id = ${id} order by i.at desc, i.created_at desc limit 50`;
       const pushing = await sql`select p.id, p.name, p.display_name, pm.availability from intel_player_meta pm join intel_players p on p.id = pm.player_id
         where ${id} = any(pm.target_club_ids)`;
-      return json({ team, meta: meta || null, squad, transfers, contacts, log, pushing });
+      const briefs = await Q.listBriefs({ team_id: id, status: 'all' });
+      const reports = await Q.reportsFor({ team_id: id });
+      return json({ team, meta: meta || null, squad, transfers, contacts, log, pushing, briefs, reports });
     }
 
     if (view === 'contacts') {
@@ -157,32 +180,8 @@ export async function GET(request) {
       return json(rows);
     }
 
-    // Player search: latest season row per player in tracked leagues, with filters.
-    const term = (q.get('q') || '').trim().toLowerCase();
-    const pos = q.get('pos') || '';
-    const league = int(q.get('league'));
-    const nat = q.get('nat') || '';
-    const ageMin = int(q.get('age_min'), 0), ageMax = int(q.get('age_max'), 99);
-    const minMins = int(q.get('min_minutes'), 0);
-    const sort = SORTS[q.get('sort')] || SORTS.rating;
-    const limit = Math.min(int(q.get('limit'), 100), 300);
-    const where = ['l.tracked', 'ps.season_id = coalesce(l.data_season_id, l.current_season_id)', `coalesce(ps.minutes, 0) >= $1`,
-      `(p.dob is null or extract(year from age(p.dob)) between $2 and $3)`];
-    const params = [minMins, ageMin, ageMax];
-    if (term) { params.push('%' + term + '%'); where.push(`(lower(p.name) like $${params.length} or lower(coalesce(p.display_name, '')) like $${params.length} or lower(t.name) like $${params.length})`); }
-    if (pos) { params.push(pos); where.push(`ps.position = $${params.length}`); }
-    if (league) { params.push(league); where.push(`ps.league_id = $${params.length}`); }
-    if (nat) { params.push(nat); where.push(`p.nationality = $${params.length}`); }
-    const text = `select p.id, p.name, p.display_name, p.image, p.dob, extract(year from age(p.dob))::int age, p.nationality, p.nationality_image,
-        ps.position, ps.apps, ps.starts, ps.minutes, ps.goals, ps.assists, round(ps.rating, 2) rating, ps.xg,
-        case when ps.minutes >= 90 then round((coalesce(ps.goals, 0) + coalesce(ps.assists, 0)) * 90.0 / ps.minutes, 2) end ga90,
-        t.name team, t.image team_image, l.name league, l.id league_id, coalesce(l.data_season_name, l.season_name) season,
-        exists (select 1 from intel_shortlist s where s.player_id = p.id) shortlisted
-      from intel_player_seasons ps join intel_players p on p.id = ps.player_id
-      join intel_leagues l on l.id = ps.league_id left join intel_teams t on t.id = ps.team_id
-      where ${where.join(' and ')} order by ${sort} limit ${limit}`;
-    const rows = await sql.query(text, params);
-    return json(rows);
+    // Player search: position (primary or including Volta-checked secondary positions), value range, league, age, foot, minutes.
+    return json(await Q.searchPlayers(Object.fromEntries(q)));
   } catch (e) {
     return json({ error: 'Intelligence database unavailable' }, 502);
   }
@@ -223,17 +222,57 @@ export async function POST(request) {
       await sql`delete from intel_imports where source = ${s(b.source, 60)} and coalesce(file_name, '') = ${s(b.file_name, 160) || ''}`;
       return json({ ok: true });
     }
+    if (b.action === 'valuation_add') return json({ ok: true, id: await Q.saveValuation(b) });
+    if (b.action === 'snapshot_save') return json({ ok: true, ...(await Q.saveSnapshot({ ...b, method: b.method || 'Entered by hand', confirmed_by: b.by, captured_by: b.by })) });
+    if (b.action === 'report_save') return json({ ok: true, ...(await Q.saveReport({ ...b, confirmed_by: b.by, prepared_by: b.prepared_by || b.by })) });
+    if (b.action === 'brief_save') return json({ ok: true, id: await Q.saveBrief(b) });
+    if (b.action === 'match_save' && /^[0-9a-f-]{36}$/i.test(b.brief_id || '') && int(b.player_id)) {
+      const stages = ['review', 'shortlisted', 'submitted', 'feedback', 'talks', 'placed', 'declined'];
+      await sql`insert into intel_matches (brief_id, player_id, stage, asking_amount, asking_currency, asking_on, asking_source, submitted_on, feedback, notes, by)
+        values (${b.brief_id}, ${int(b.player_id)}, ${stages.includes(b.stage) ? b.stage : 'review'}, ${Q.numv(b.asking_amount)},
+          ${s(b.asking_currency, 3)}, ${d(b.asking_on)}, ${s(b.asking_source, 160)}, ${d(b.submitted_on)}, ${s(b.feedback, 2000)}, ${s(b.notes, 2000)}, ${s(b.by, 60)})
+        on conflict (brief_id, player_id) do update set stage = excluded.stage, asking_amount = excluded.asking_amount,
+          asking_currency = excluded.asking_currency, asking_on = excluded.asking_on, asking_source = excluded.asking_source,
+          submitted_on = excluded.submitted_on, feedback = excluded.feedback, notes = excluded.notes, by = excluded.by, updated_at = now()`;
+      return json({ ok: true });
+    }
+    if (b.action === 'coverage_save' && s(b.league, 120) && s(b.provider, 60) && s(b.data_type, 60)) {
+      await sql`insert into intel_coverage (league, season, provider, data_type, available, checked_on, notes)
+        values (${s(b.league, 120)}, ${s(b.season, 20)}, ${s(b.provider, 60)}, ${s(b.data_type, 60)}, ${b.available === true || b.available === 'true'},
+          ${d(b.checked_on) || new Date().toISOString().slice(0, 10)}, ${s(b.notes, 1000)})`;
+      return json({ ok: true });
+    }
+    if (b.action === 'fx_save' && /^[A-Z]{3}$/.test(b.currency || '') && Q.numv(b.eur_per_unit) > 0) {
+      await sql`insert into intel_fx (currency, eur_per_unit, rate_date, source) values (${b.currency}, ${Q.numv(b.eur_per_unit)},
+        ${d(b.rate_date) || new Date().toISOString().slice(0, 10)}, ${s(b.source, 120)})
+        on conflict (currency) do update set eur_per_unit = excluded.eur_per_unit, rate_date = excluded.rate_date, source = excluded.source`;
+      return json({ ok: true });
+    }
+    if (b.action === 'search_save' && s(b.name, 80) && b.params && typeof b.params === 'object') {
+      const [r] = await sql`insert into intel_saved_searches (name, params, by) values (${s(b.name, 80)}, ${JSON.stringify(b.params)}::jsonb, ${s(b.by, 60)}) returning id`;
+      return json({ ok: true, id: r.id });
+    }
+    if (b.action === 'search_delete' && /^[0-9a-f-]{36}$/i.test(b.id || '')) {
+      await sql`delete from intel_saved_searches where id = ${b.id}`;
+      return json({ ok: true });
+    }
     if (b.action === 'player_meta_save' && int(b.player_id)) {
       const tc = Array.isArray(b.target_club_ids) ? b.target_club_ids.map((x) => int(x)).filter(Boolean).slice(0, 40) : [];
       const d = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-      await sql`insert into intel_player_meta (player_id, contract_until, market_value_eur, availability, agent_name, agent_email, agent_phone,
-          suitability, target_club_ids, notes, updated_by)
-        values (${int(b.player_id)}, ${d(b.contract_until)}, ${int(b.market_value_eur)}, ${s(b.availability, 40)}, ${s(b.agent_name, 120)},
-          ${s(b.agent_email, 160)}, ${s(b.agent_phone, 60)}, ${s(b.suitability, 2000)}, ${tc}, ${s(b.notes, 4000)}, ${s(b.by, 60)})
-        on conflict (player_id) do update set contract_until = excluded.contract_until, market_value_eur = excluded.market_value_eur,
+      const op = (Array.isArray(b.other_positions) ? b.other_positions : []).map((x) => resolvePosition(x)).filter(Boolean).map((x) => x.name);
+      const pp = resolvePosition(b.primary_position);
+      await sql`insert into intel_player_meta (player_id, contract_until, availability, agent_name, agent_email, agent_phone,
+          suitability, target_club_ids, notes, updated_by, other_positions, primary_position, foot_verified, comparisonator_id, parent_club_id, move_types)
+        values (${int(b.player_id)}, ${d(b.contract_until)}, ${s(b.availability, 40)}, ${s(b.agent_name, 120)},
+          ${s(b.agent_email, 160)}, ${s(b.agent_phone, 60)}, ${s(b.suitability, 2000)}, ${tc}, ${s(b.notes, 4000)}, ${s(b.by, 60)},
+          ${op}, ${pp ? pp.name : null}, ${['Left', 'Right', 'Both'].includes(b.foot_verified) ? b.foot_verified : null},
+          ${s(b.comparisonator_id, 60)}, ${int(b.parent_club_id)}, ${s(b.move_types, 120)})
+        on conflict (player_id) do update set contract_until = excluded.contract_until,
           availability = excluded.availability, agent_name = excluded.agent_name, agent_email = excluded.agent_email,
           agent_phone = excluded.agent_phone, suitability = excluded.suitability, target_club_ids = excluded.target_club_ids,
-          notes = excluded.notes, updated_by = excluded.updated_by, updated_at = now()`;
+          notes = excluded.notes, updated_by = excluded.updated_by, other_positions = excluded.other_positions,
+          primary_position = excluded.primary_position, foot_verified = excluded.foot_verified, comparisonator_id = excluded.comparisonator_id,
+          parent_club_id = excluded.parent_club_id, move_types = excluded.move_types, updated_at = now()`;
       return json({ ok: true });
     }
     if (b.action === 'club_meta_save' && int(b.team_id)) {
@@ -288,6 +327,6 @@ export async function POST(request) {
     }
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {
-    return json({ error: 'Save failed' }, 502);
+    return json({ error: /required|recognised|rate|not found/i.test(e.message) ? e.message : 'Save failed' }, /required|recognised|rate|not found/i.test(e.message) ? 400 : 502);
   }
 }
