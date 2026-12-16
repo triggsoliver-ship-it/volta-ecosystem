@@ -54,8 +54,8 @@ async function stepLeagues() {
     season_name: l.currentseason?.name || l.current_season?.name || l.currentSeason?.name || null,
   }));
   if (data.length) {
-    await sql`insert into intel_leagues (id, name, country, image, sub_type, current_season_id, season_name)
-      select * from json_to_recordset(${JSON.stringify(data)}::json)
+    await sql`insert into intel_leagues (id, name, country, image, sub_type, current_season_id, season_name, tracked)
+      select *, false from json_to_recordset(${JSON.stringify(data)}::json)
         as x(id int, name text, country text, image text, sub_type text, current_season_id int, season_name text)
       on conflict (id) do update set name = excluded.name, country = excluded.country, image = excluded.image,
         sub_type = excluded.sub_type, current_season_id = excluded.current_season_id, season_name = excluded.season_name, updated_at = now()`;
@@ -156,6 +156,11 @@ export async function POST(request) {
     if (b.step === 'leagues') return json(await stepLeagues());
     if (b.step === 'teams') return json(await stepTeams());
     if (b.step === 'squads') return json(await stepSquads());
+    if (b.step === 'track_many' && Array.isArray(b.ids)) {
+      const ids = b.ids.filter(Number.isInteger).slice(0, 500);
+      await sql`update intel_leagues set tracked = (id = any(${ids}))`;
+      return json({ ok: true, tracked: ids.length });
+    }
     if (b.step === 'track' && Number.isInteger(b.league_id)) {
       await sql`update intel_leagues set tracked = ${!!b.tracked} where id = ${b.league_id}`;
       return json({ ok: true });
