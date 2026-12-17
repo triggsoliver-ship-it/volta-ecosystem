@@ -310,12 +310,13 @@ def intel_page():
     page = page.replace("/*@CRM@*/", open(os.path.join(d, "crm.js")).read()).replace("/*@UI2@*/", open(os.path.join(d, "ui2.js")).read()).replace("/*@UI3@*/", open(os.path.join(d, "ui3.js")).read())
     h += page
     write(k, h, path="partners/intelligence/index.html")
-    for f in ("intel.js", "intel-sync.js", "_intel_db.js", "_intel_q.js", "mcp.js", "_intel_auth.js", "_intel_crm.js", "_intel_pro.js", "_intel_guide.js", "report-view.js"):
+    for f in ("intel.js", "intel-sync.js", "_intel_db.js", "_intel_q.js", "mcp.js", "_intel_auth.js", "_intel_crm.js", "_intel_pro.js", "_intel_guide.js", "report-view.js", "intel-nightly.js"):
         shutil.copy(os.path.join(d, f), os.path.join(OUT, k, "api", f))
     vj = os.path.join(OUT, k, "vercel.json")
     import json as _j
     cfg = _j.load(open(vj))
-    cfg["functions"] = {"api/intel-sync.js": {"maxDuration": 60}, "api/mcp.js": {"maxDuration": 60}}
+    cfg["functions"] = {"api/intel-sync.js": {"maxDuration": 60}, "api/mcp.js": {"maxDuration": 60}, "api/intel-nightly.js": {"maxDuration": 60}}
+    cfg["crons"] = [{"path": "/api/intel-nightly", "schedule": "0 %d * * *" % h} for h in (1, 2, 3, 4, 5)]
     cfg["rewrites"] = cfg.get("rewrites", []) + [{"source": "/mcp/:key", "destination": "/api/mcp?key=:key"}, {"source": "/r/:t", "destination": "/api/report-view?t=:t"}]
     open(vj, "w").write(_j.dumps(cfg, indent=2))
 

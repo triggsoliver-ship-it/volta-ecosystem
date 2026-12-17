@@ -30,8 +30,33 @@
     },
     "api/mcp.js": {
       "maxDuration": 60
+    },
+    "api/intel-nightly.js": {
+      "maxDuration": 60
     }
   },
+  "crons": [
+    {
+      "path": "/api/intel-nightly",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/intel-nightly",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/intel-nightly",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/intel-nightly",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/intel-nightly",
+      "schedule": "0 5 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/mcp/:key",
