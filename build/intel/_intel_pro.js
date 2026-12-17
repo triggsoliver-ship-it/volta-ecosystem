@@ -282,7 +282,7 @@ export async function importContacts(rows, { source = 'Apollo', by = null } = {}
       role: str(pick(r, ['title', 'job_title', 'role', 'position']), 120), club: str(pick(r, ['company', 'company_name', 'club', 'organisation', 'organization', 'account_name']), 160),
       email: str(pick(r, ['email', 'work_email', 'email_address']), 160), phone: str(pick(r, ['phone', 'mobile_phone', 'corporate_phone', 'work_direct_phone', 'other_phone', 'company_phone']), 60),
       linkedin: str(pick(r, ['person_linkedin_url', 'linkedin_url', 'linkedin', 'linkedin_profile']), 300), country: str(pick(r, ['country', 'person_country', 'company_country']), 80),
-      email_status: str(pick(r, ['email_status']), 40), verified: date(String(pick(r, ['last_verified', 'verified_on', 'date_checked']) || '').slice(0, 10)) };
+      email_status: str(pick(r, ['email_status']), 80), notes: str(pick(r, ['notes', 'note']), 1000), verified: date(String(pick(r, ['last_verified', 'verified_on', 'date_checked']) || '').slice(0, 10)) };
   }).filter((r) => r.name);
   if (!data.length) return { added: 0, note: 'No rows with a name. Expected columns like First Name, Last Name, Title, Company, Email.' };
   const existing = await sql`select lower(coalesce(email, '')) email, lower(name) || '|' || lower(coalesce(club_name, '')) k from intel_contacts`;
@@ -290,14 +290,14 @@ export async function importContacts(rows, { source = 'Apollo', by = null } = {}
   const fresh = [], dupes = [];
   for (const r of data) {
     const k = r.name.toLowerCase() + '|' + String(r.club || '').toLowerCase();
-    if ((r.email && seenE.has(r.email.toLowerCase())) || seenK.has(k)) { dupes.push(r.name + (r.club ? ' (' + r.club + ')' : '')); continue; }
+    if ((r.email && seenE.has(r.email.toLowerCase())) || (!r.email && seenK.has(k)) || (r.email && !/^general inbox/i.test(r.name) && seenK.has(k))) { dupes.push(r.name + (r.club ? ' (' + r.club + ')' : '')); continue; }
     if (r.email) seenE.add(r.email.toLowerCase()); seenK.add(k); fresh.push(r);
   }
   if (fresh.length) {
-    await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, country, email_status, last_verified, source, added_by, team_id)
-      select x.name, x.role, x.club, x.email, x.phone, x.linkedin, x.country, x.email_status, coalesce(x.verified, current_date), ${source}, ${by},
+    await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, country, email_status, notes, last_verified, source, added_by, team_id)
+      select x.name, x.role, x.club, x.email, x.phone, x.linkedin, x.country, x.email_status, x.notes, coalesce(x.verified, current_date), ${source}, ${by},
         (select t.id from intel_teams t where lower(t.name) = lower(x.club) or lower(regexp_replace(t.name, '^(fc|afc|sc|cf) | (fc|afc|sc|cf)$', '', 'gi')) = lower(regexp_replace(x.club, '^(fc|afc|sc|cf) | (fc|afc|sc|cf)$', '', 'gi')) limit 1)
-      from json_to_recordset(${JSON.stringify(fresh)}::json) as x(name text, role text, club text, email text, phone text, linkedin text, country text, email_status text, verified date)`;
+      from json_to_recordset(${JSON.stringify(fresh)}::json) as x(name text, role text, club text, email text, phone text, linkedin text, country text, email_status text, notes text, verified date)`;
   }
   const unmatched = fresh.length ? await sql`select distinct club_name from intel_contacts where team_id is null and club_name is not null and source = ${source} and created_at > now() - interval '2 minutes' limit 40` : [];
   return { added: fresh.length, skipped_duplicates: dupes.length, duplicates: dupes.slice(0, 30), clubs_not_linked: unmatched.map((x) => x.club_name),
