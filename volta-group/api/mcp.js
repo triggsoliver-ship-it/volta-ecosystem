@@ -33,7 +33,7 @@ const TOOLS = [
       value_source: str('One valuation source to use: "TM Value", "COMPA Value", "Volta estimate" or "any" (latest from any source, default).'),
       league: str('League name (optional).'), country: str('Competition country (optional).'), age_min: num('Minimum age.'), age_max: num('Maximum age.'),
       foot: str('Left, Right or Both.'), min_minutes: num('Minimum league minutes this season.'), contract_months: num('Contract ends within this many months (Volta-verified contracts only).'),
-      name: str('Player or club name search.'), sort: str('rating, minutes, goals, assists, ga90, age, value, value_desc'), limit: num('Max rows (default 25, max 100).') }) },
+      name: str('Player or club name search.'), sort: str('rating (players with 450+ league minutes ranked first), minutes, goals, assists, ga90, age, value, value_desc'), limit: num('Max rows (default 25, max 100).') }) },
   { name: 'get_player', description: 'Full player dossier: profile, positions, foot, current season stats, Volta details (contract, availability, agent, suitability, target clubs), valuations by source and date, Comparisonator snapshots with metrics, reports, open briefs that fit, and communication history.',
     inputSchema: S({ player: str('Player name or Volta/Sportmonks player id.') }, ['player']) },
   { name: 'snapshot_history', description: 'Dated Comparisonator snapshots for a player, grouped by identical settings (target league, season, comparison club, positions, basis, age band) so trends compare like with like. Optionally one metric.',

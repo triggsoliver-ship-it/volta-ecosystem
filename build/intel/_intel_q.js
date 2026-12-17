@@ -25,7 +25,8 @@ export function toEur(amount, currency, fx) {
 
 // ---- Player search: position (primary or including secondary), value range, unknown values, league, age, foot, minutes ----
 const SORTS = {
-  rating: 'ps.rating desc nulls last', minutes: 'ps.minutes desc nulls last', goals: 'ps.goals desc nulls last',
+  // Rating: players with at least 450 league minutes (five full games) first, so a single good match doesn't top the list.
+  rating: '(coalesce(ps.minutes, 0) >= 450) desc, ps.rating desc nulls last', minutes: 'ps.minutes desc nulls last', goals: 'ps.goals desc nulls last',
   assists: 'ps.assists desc nulls last', ga90: 'ga90 desc nulls last', age: 'p.dob desc nulls last', name: 'p.name asc',
   value: 'val.amount_eur asc nulls last', value_desc: 'val.amount_eur desc nulls last',
 };
