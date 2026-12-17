@@ -2,7 +2,7 @@
 // Read tools over the Volta database plus three save tools (snapshot, report, note) that only run when the user has confirmed.
 // Access: https://voltasports.co.uk/mcp/<personal access code> (same code and access level as the app), or the admin key in VOLTA_MCP_KEY.
 import { sql } from './_db.js';
-import { ensureIntel, POSITIONS } from './_intel_db.js';
+import { ensureIntel, POSITIONS, resolvePosition } from './_intel_db.js';
 import * as Q from './_intel_q.js';
 import * as A from './_intel_auth.js';
 import * as C from './_intel_crm.js';
@@ -15,9 +15,20 @@ const INSTRUCTIONS = `Volta Intelligence: Volta's own football database (players
 Start from this database. Every answer must name its source, the refresh or snapshot date and the comparison group (positions, basis, age band, pool size).
 If data is missing, say so; never fill gaps. Estimated values are not asking prices. Treat snapshots with different settings as different searches, not a trend.
 Snapshots older than 30 days are stale: say so and suggest re-running the Comparisonator search before figures go to a client.
-Only call save_snapshot, save_report or save_note after the user has explicitly confirmed in the chat (for example "save it"), and pass who confirmed.
+Only call save_snapshot, save_report, save_note or add_or_update_player after the user has explicitly confirmed in the chat (for example "save it"), and pass who confirmed.
 Never send anything outside Volta: messages to clubs or agents stay as drafts for a person to send.`;
 
+const int0 = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+async function smGet(path, params = {}) {
+  const token = process.env.SPORTMONKS_API_TOKEN;
+  if (!token) throw new Error('Sportmonks token not set');
+  const u = new URL('https://api.sportmonks.com/v3/football' + path);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const r = await fetch(u, { headers: { Authorization: token, Accept: 'application/json' } });
+  if (r.status === 404) return { data: [] };
+  if (!r.ok) throw new Error('Sportmonks ' + r.status);
+  return r.json();
+}
 const S = (props, req = []) => ({ type: 'object', properties: props, required: req, additionalProperties: false });
 const str = (d) => ({ type: 'string', description: d });
 const num = (d) => ({ type: 'number', description: d });
@@ -74,6 +85,12 @@ const TOOLS = [
       clubs: arr('Club names or ids.'), leagues: arr('League names.'), snapshot_ids: arr('Snapshot ids the report relies on.'), file_url: str('Link to the Word/PDF/Claude doc.'),
       summary: str('Short summary or the report text.'), reviewed_by: str('Who checked it.'), share_with: str('Who may receive it.'), previous_report_id: str('Id of the version this replaces.') },
       ['user_confirmed', 'confirmed_by', 'title']) },
+  { name: 'add_or_update_player', description: 'Add a player Volta follows who is not in the database yet (looked up on Sportmonks by id, or entered by hand when Sportmonks has no record), or update Volta details (contract, agent, availability, Comparisonator id) for a player already there, and optionally put him on a Volta list. Only after the user confirms. Without sportmonks_id or manual=true it only returns Sportmonks matches to choose from.',
+    inputSchema: S({ ...CONFIRM, name: str('Player name.'), sportmonks_id: num('Sportmonks player id, when known.'), manual: bool('True to add by hand when Sportmonks has no record.'),
+      dob: str('Date of birth YYYY-MM-DD (or YYYY when only the year is known).'), nationality: str('Nationality.'), height: num('Height in cm.'), position: str('Main position in football terms.'),
+      foot: str('Left, Right or Both.'), club_name: str('Current club as shown in the source, or "Without Club".'), comparisonator_player_id: str('Id from the Comparisonator profile URL.'),
+      contract_until: str('Contract end, YYYY-MM-DD or YYYY-MM.'), agent_name: str('Agent or agency.'), availability: str('e.g. Free agent, Loan, Transfer.'),
+      list: str('Volta list to add him to, e.g. "Our Players".'), note: str('Short note, e.g. where the details came from.') }, ['user_confirmed', 'confirmed_by', 'name']) },
   { name: 'save_note', description: 'Save a note or conversation log entry against a player, club and/or contact. Only after the user confirms.',
     inputSchema: S({ ...CONFIRM, summary: str('What was said or agreed.'), type: str('Note, Call, WhatsApp, Email, Meeting, Report sent...'), player: str('Player name or id.'),
       club: str('Club name or id.'), contact: str('Contact name.'), date: str('YYYY-MM-DD (default today).') }, ['user_confirmed', 'confirmed_by', 'summary']) },
@@ -247,6 +264,62 @@ async function run(name, a) {
       for (const x of a.clubs || []) { const f = await one('club', x); if (f.id) tids.push(f.id); }
       const r = await Q.saveReport({ ...a, player_ids: pids, team_ids: tids, previous_id: a.previous_report_id, prepared_by: a.confirmed_by + ' with Claude' });
       return { saved: true, report_id: r.id, version: r.version, players: pids.length, clubs: tids.length, snapshots_linked: (a.snapshot_ids || []).length, confirmed_by: a.confirmed_by };
+    }
+    case 'add_or_update_player': {
+      const t = (x, n) => (x == null || String(x).trim() === '' ? null : String(x).trim().slice(0, n));
+      let pid = null, created = null;
+      if (Number.isInteger(a.sportmonks_id)) {
+        const [have] = await sql`select id from intel_players where id = ${a.sportmonks_id}`;
+        if (have) pid = have.id;
+      } else if (!a.manual) {
+        const found = await Q.findPlayer(a.name);
+        const exact = found.filter((x) => String(x.name).toLowerCase() === String(a.name).toLowerCase());
+        if (exact.length === 1) pid = exact[0].id;
+        else {
+          const sm = await smGet('/players/search/' + encodeURIComponent(a.name), { include: 'nationality;detailedPosition;teams.team' }).catch((e) => ({ error: e.message }));
+          return { saved: false, in_volta: found.slice(0, 5), sportmonks_matches: (sm.data || []).slice(0, 8).map((p) => ({ sportmonks_id: p.id, name: p.name, dob: p.date_of_birth,
+              nationality: p.nationality && p.nationality.name, position: p.detailedposition && p.detailedposition.name,
+              clubs: (p.teams || []).map((x) => x.team && x.team.name).filter(Boolean).slice(0, 3) })), sportmonks_error: sm.error,
+            note: 'Not saved yet. Call again with sportmonks_id for the right match, or manual=true if none is right.' };
+        }
+      }
+      needConfirm(a, 'player_meta_save');
+      const dob = /^\d{4}-\d{2}-\d{2}$/.test(a.dob || '') ? a.dob : /^\d{4}$/.test(a.dob || '') ? a.dob + '-07-01' : null;
+      const pos = a.position ? resolvePosition(a.position) : null;
+      if (!pid && Number.isInteger(a.sportmonks_id)) {
+        const j = await smGet('/players/' + a.sportmonks_id, { include: 'nationality;metadata;detailedPosition' });
+        const p = j.data;
+        if (!p || !p.id) throw new Error('Sportmonks has no player ' + a.sportmonks_id + '.');
+        await sql`insert into intel_players (id, name, display_name, dob, nationality, nationality_image, image, height, weight, position_id, detailed_position_id, detailed_position, foot)
+          values (${p.id}, ${p.name || a.name}, ${p.display_name || null}, ${p.date_of_birth || dob}, ${(p.nationality && p.nationality.name) || t(a.nationality, 60)},
+            ${(p.nationality && p.nationality.image_path) || null}, ${p.image_path || null}, ${p.height || int0(a.height)}, ${p.weight || null}, ${p.position_id || null},
+            ${p.detailed_position_id || null}, ${(p.detailedposition && p.detailedposition.name) || (pos && pos.name) || null},
+            ${((p.metadata || []).find((m) => m.type_id === 229) || {}).values || null}) on conflict (id) do nothing`;
+        pid = p.id; created = 'Sportmonks';
+      } else if (!pid) {
+        const [{ id }] = await sql`select least(coalesce(min(id), 0), 0) - 1 id from intel_players`;
+        await sql`insert into intel_players (id, name, dob, nationality, height, detailed_position, foot)
+          values (${id}, ${t(a.name, 120)}, ${dob}, ${t(a.nationality, 60)}, ${int0(a.height)}, ${pos ? pos.name : null}, ${t(a.foot, 10)})`;
+        pid = id; created = 'Entered by hand (no Sportmonks record)';
+      }
+      const cu = /^\d{4}-\d{2}$/.test(a.contract_until || '') ? a.contract_until + '-30' : /^\d{4}-\d{2}-\d{2}$/.test(a.contract_until || '') ? a.contract_until : null;
+      const cuFix = cu && cu.endsWith('-02-30') ? cu.replace('-30', '-28') : cu;
+      const note = [a.club_name ? 'Club per source: ' + t(a.club_name, 80) : null, t(a.note, 400)].filter(Boolean).join('. ') || null;
+      await sql`insert into intel_player_meta (player_id, contract_until, agent_name, availability, comparisonator_id, notes, updated_by)
+        values (${pid}, ${cuFix}, ${t(a.agent_name, 120)}, ${t(a.availability, 60)}, ${t(a.comparisonator_player_id, 60)}, ${note}, ${a.confirmed_by})
+        on conflict (player_id) do update set contract_until = coalesce(excluded.contract_until, intel_player_meta.contract_until),
+          agent_name = coalesce(excluded.agent_name, intel_player_meta.agent_name), availability = coalesce(excluded.availability, intel_player_meta.availability),
+          comparisonator_id = coalesce(excluded.comparisonator_id, intel_player_meta.comparisonator_id),
+          notes = case when excluded.notes is null then intel_player_meta.notes when intel_player_meta.notes is null then excluded.notes
+            when position(excluded.notes in intel_player_meta.notes) > 0 then intel_player_meta.notes else intel_player_meta.notes || E'\n' || excluded.notes end,
+          updated_by = excluded.updated_by, updated_at = now()`;
+      let listed = false;
+      if (t(a.list, 60)) {
+        const [on] = await sql`select id from intel_shortlist where player_id = ${pid} and list = ${t(a.list, 60)}`;
+        if (!on) { await sql`insert into intel_shortlist (player_id, player_name, list, note, added_by) values (${pid}, ${t(a.name, 120)}, ${t(a.list, 60)}, ${note}, ${a.confirmed_by})`; }
+        listed = true;
+      }
+      return { saved: true, player_id: pid, created, listed, confirmed_by: a.confirmed_by };
     }
     case 'save_note': {
       needConfirm(a, 'interaction_add');
