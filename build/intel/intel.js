@@ -249,7 +249,7 @@ export async function POST(request) {
     }
     if (b.action === 'staff_update' && /^[0-9a-f-]{36}$/i.test(b.id || '')) {
       const role = Object.keys(A.ROLES).includes(b.role) ? b.role : 'staff';
-      await sql`update intel_staff set role = ${role}, active = ${b.active !== false && b.active !== 'false'} where id = ${b.id}`;
+      await sql`update intel_staff set role = ${role}, active = ${b.active !== false && b.active !== 'false'}, name = coalesce(${s(b.name, 80)}, name) where id = ${b.id}`;
       return json({ ok: true });
     }
     if (b.action === 'agency_save') return json({ ok: true, id: await C.saveAgency(b) });
