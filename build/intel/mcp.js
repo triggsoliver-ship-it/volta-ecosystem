@@ -93,7 +93,7 @@ const TOOLS = [
     inputSchema: S({ ...CONFIRM, name: str('Player name.'), sportmonks_id: num('Sportmonks player id, when known.'), manual: bool('True to add by hand when Sportmonks has no record.'),
       dob: str('Date of birth YYYY-MM-DD (or YYYY when only the year is known).'), nationality: str('Nationality.'), height: num('Height in cm.'), position: str('Main position in football terms.'),
       foot: str('Left, Right or Both.'), club_name: str('Current club as shown in the source, or "Without Club".'), comparisonator_player_id: str('Id from the Comparisonator profile URL.'),
-      contract_until: str('Contract end, YYYY-MM-DD or YYYY-MM.'), agent_name: str('Agent or agency.'), availability: str('e.g. Free agent, Loan, Transfer.'),
+      contract_until: str('Contract end, YYYY-MM-DD or YYYY-MM.'), contract_source: str('Where the contract date came from: Agent, Club, Comparisonator, Transfermarkt...'), agent_name: str('Agent or agency.'), availability: str('e.g. Free agent, Loan, Transfer.'),
       list: str('Volta list to add him to, e.g. "Our Players".'), note: str('Short note, e.g. where the details came from.') }, ['user_confirmed', 'confirmed_by', 'name']) },
   { name: 'volta_help', description: 'Plain-English list of what Yela, Ekow and Oli can ask Volta in Claude. Use when someone asks what Volta can do or how to use it.', inputSchema: S({}) },
   { name: 'report_guide', description: 'The Volta report recipe for a report type: which tools to call, the page plan, the branded content format and the house writing rules. Always call before build_report.',
@@ -125,6 +125,12 @@ const TOOLS = [
   { name: 'rank_players', description: 'Rank players per 90 minutes (or season average for rating and pass %) on a Sportmonks stat, within a position, league or country, with a minimum-minutes filter. Metrics: goals, assists, goals_assists, key_passes, tackles, interceptions, duels_won, dribbles, xg, shots, shots_on_target, rating, pass_pct.',
     inputSchema: S({ metric: str('Metric to rank on.'), position: str(POS_HELP), league: str('League name.'), country: str('Country.'), age_min: num('Minimum age.'), age_max: num('Maximum age.'),
       min_minutes: num('Minimum league minutes (default 450).'), limit: num('Rows (default 25, max 100).') }, ['metric']) },
+  { name: 'save_value', description: 'Save a player value Volta has been told or has estimated, with its source (e.g. Agent, Club, Volta estimate, Transfermarkt, Comparisonator TM Value, Last fee paid), date and who added it. Values are never overwritten; each one is kept with its date. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, player: str('Player name or id.'), amount: num('Value.'), currency: str('EUR (default), GBP or USD.'), source: str('Where the value came from: Agent, Club, Volta estimate, Transfermarkt, Comparisonator TM Value, Last fee paid...'),
+      low: num('Low end of a range, optional.'), high: num('High end of a range, optional.'), effective_on: str('Date the value applies (YYYY-MM-DD, default today).'), rationale: str('Who said it / why, in a sentence.') },
+      ['user_confirmed', 'confirmed_by', 'player', 'amount', 'source']) },
+  { name: 'import_contacts', description: 'Load club contacts (decision-makers) from an Apollo export or a hand-made spreadsheet the user has shared in the chat. Accepts Apollo column names as they are (First Name, Last Name, Title, Company, Email, Phone, Person Linkedin Url, Country). Skips duplicates by email or name+club and links each contact to its Volta club where the name matches. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, rows: arr('Rows as objects keyed by the sheet column names.', { type: 'object' }), source: str('Where the list came from: Apollo, Hand-made, Club website...') }, ['user_confirmed', 'confirmed_by', 'rows']) },
   { name: 'save_note', description: 'Save a note or conversation log entry against a player, club and/or contact. Only after the user confirms.',
     inputSchema: S({ ...CONFIRM, summary: str('What was said or agreed.'), type: str('Note, Call, WhatsApp, Email, Meeting, Report sent...'), player: str('Player name or id.'),
       club: str('Club name or id.'), contact: str('Contact name.'), date: str('YYYY-MM-DD (default today).') }, ['user_confirmed', 'confirmed_by', 'summary']) },
@@ -182,7 +188,7 @@ async function run(name, a) {
           primary_position: (meta && meta.primary_position) || p.detailed_position || null, broad_position: seasons[0] && seasons[0].position,
           other_positions: (meta && meta.other_positions) || [], foot: (meta && meta.foot_verified) || p.foot || 'unknown',
           foot_source: meta && meta.foot_verified ? 'Volta-verified' : p.foot ? 'Sportmonks' : null, comparisonator_id: meta && meta.comparisonator_id },
-        seasons, volta: meta ? { contract_until: meta.contract_until, availability: meta.availability, agent: meta.agent_name, agent_email: meta.agent_email,
+        seasons, volta: meta ? { contract_until: meta.contract_until, contract_source: meta.contract_source, contract_added_by: meta.contract_by, contract_added_on: meta.contract_on, availability: meta.availability, agent: meta.agent_name, agent_email: meta.agent_email,
           agent_phone: meta.agent_phone, suitability: meta.suitability, notes: meta.notes, target_clubs: targets, updated: meta.updated_at, updated_by: meta.updated_by } : null,
         valuations: vals.map((v) => ({ source: v.source, amount: Number(v.amount), currency: v.currency, amount_eur: Math.round(v.amount_eur), date: v.effective_on, by: v.by, rationale: v.rationale })),
         snapshots: snaps.map(slimSnap), reports: reps.map((r) => ({ id: r.id, title: r.title, type: r.type, version: r.version, date: r.created_at, file_url: r.file_url, out_of_date: r.out_of_date })),
@@ -347,6 +353,7 @@ async function run(name, a) {
           notes = case when excluded.notes is null then intel_player_meta.notes when intel_player_meta.notes is null then excluded.notes
             when position(excluded.notes in intel_player_meta.notes) > 0 then intel_player_meta.notes else intel_player_meta.notes || E'\n' || excluded.notes end,
           updated_by = excluded.updated_by, updated_at = now()`;
+      if (cuFix) await sql`update intel_player_meta set contract_source = ${t(a.contract_source, 80) || 'Not stated'}, contract_by = ${a.confirmed_by}, contract_on = current_date where player_id = ${pid}`;
       let listed = false;
       if (t(a.list, 60)) {
         const [on] = await sql`select id from intel_shortlist where player_id = ${pid} and list = ${t(a.list, 60)}`;
@@ -377,6 +384,15 @@ async function run(name, a) {
     case 'reports_due': { const planned = await V.planDeliverables({}).catch((e) => [{ error: e.message }]); return { due: await V.deliverablesDue(a), schedule_refresh: planned }; }
     case 'update_report_status': { needConfirm(a, 'opportunity_save'); return V.updateDeliverable(a); }
     case 'rank_players': return { ...(await V.rankPlayers(a)), evidence: ev({}) };
+    case 'save_value': {
+      needConfirm(a, 'valuation_add');
+      const p = await one('player', a.player);
+      if (p.ambiguous) return { saved: false, choose_one: p.ambiguous.slice(0, 8), note: 'More than one player matches; call again with the player id.' };
+      const id = await Q.saveValuation({ player_id: p.id, amount: a.amount, currency: a.currency, source: a.source, low: a.low, high: a.high, effective_on: a.effective_on,
+        rationale: a.rationale, by: a.confirmed_by });
+      return { saved: true, valuation_id: id, player_id: p.id, source: a.source, by: a.confirmed_by };
+    }
+    case 'import_contacts': { needConfirm(a, 'contact_save'); return V.importContacts(a.rows, { source: a.source || 'Apollo', by: a.confirmed_by }); }
     case 'save_note': {
       needConfirm(a, 'interaction_add');
       const pid = a.player ? (await one('player', a.player)).id : null;

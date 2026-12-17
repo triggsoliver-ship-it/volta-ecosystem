@@ -41,6 +41,13 @@ export function ensurePro() {
         id uuid primary key default gen_random_uuid(), token text not null unique, type text not null, title text not null,
         content jsonb not null, team_name text, player_name text, report_id uuid, deliverable_id uuid, version int not null default 1,
         previous_id uuid, created_by text, created_at timestamptz not null default now())`;
+      await sql`alter table intel_player_meta add column if not exists contract_source text`;
+      await sql`alter table intel_player_meta add column if not exists contract_by text`;
+      await sql`alter table intel_player_meta add column if not exists contract_on date`;
+      await sql`alter table intel_contacts add column if not exists source text`;
+      await sql`alter table intel_contacts add column if not exists added_by text`;
+      await sql`alter table intel_contacts add column if not exists country text`;
+      await sql`alter table intel_contacts add column if not exists email_status text`;
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -263,4 +270,36 @@ export async function getDocument(token) {
   if (!/^[A-Za-z0-9]{16,40}$/.test(token || '')) return null;
   const [d] = await sql`select * from intel_documents where token = ${token}`;
   return d || null;
+}
+
+// ---- Contacts import (Apollo export or hand-made sheet) ----
+const pick = (r, keys) => { for (const k of keys) { const v = r[k]; if (v != null && String(v).trim() !== '') return String(v).trim(); } return null; };
+const norm = (r) => { const o = {}; for (const [k, v] of Object.entries(r || {})) o[String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')] = v; return o; };
+export async function importContacts(rows, { source = 'Apollo', by = null } = {}) {
+  const data = (Array.isArray(rows) ? rows : []).slice(0, 2000).map(norm).map((r) => {
+    const first = pick(r, ['first_name', 'firstname']), last = pick(r, ['last_name', 'lastname', 'surname']);
+    return { name: str(pick(r, ['name', 'full_name']) || [first, last].filter(Boolean).join(' '), 120),
+      role: str(pick(r, ['title', 'job_title', 'role', 'position']), 120), club: str(pick(r, ['company', 'company_name', 'club', 'organisation', 'organization', 'account_name']), 160),
+      email: str(pick(r, ['email', 'work_email', 'email_address']), 160), phone: str(pick(r, ['phone', 'mobile_phone', 'corporate_phone', 'work_direct_phone', 'other_phone', 'company_phone']), 60),
+      linkedin: str(pick(r, ['person_linkedin_url', 'linkedin_url', 'linkedin', 'linkedin_profile']), 300), country: str(pick(r, ['country', 'person_country', 'company_country']), 80),
+      email_status: str(pick(r, ['email_status']), 40), verified: date(String(pick(r, ['last_verified', 'verified_on', 'date_checked']) || '').slice(0, 10)) };
+  }).filter((r) => r.name);
+  if (!data.length) return { added: 0, note: 'No rows with a name. Expected columns like First Name, Last Name, Title, Company, Email.' };
+  const existing = await sql`select lower(coalesce(email, '')) email, lower(name) || '|' || lower(coalesce(club_name, '')) k from intel_contacts`;
+  const seenE = new Set(existing.map((x) => x.email).filter(Boolean)), seenK = new Set(existing.map((x) => x.k));
+  const fresh = [], dupes = [];
+  for (const r of data) {
+    const k = r.name.toLowerCase() + '|' + String(r.club || '').toLowerCase();
+    if ((r.email && seenE.has(r.email.toLowerCase())) || seenK.has(k)) { dupes.push(r.name + (r.club ? ' (' + r.club + ')' : '')); continue; }
+    if (r.email) seenE.add(r.email.toLowerCase()); seenK.add(k); fresh.push(r);
+  }
+  if (fresh.length) {
+    await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, country, email_status, last_verified, source, added_by, team_id)
+      select x.name, x.role, x.club, x.email, x.phone, x.linkedin, x.country, x.email_status, coalesce(x.verified, current_date), ${source}, ${by},
+        (select t.id from intel_teams t where lower(t.name) = lower(x.club) or lower(regexp_replace(t.name, '^(fc|afc|sc|cf) | (fc|afc|sc|cf)$', '', 'gi')) = lower(regexp_replace(x.club, '^(fc|afc|sc|cf) | (fc|afc|sc|cf)$', '', 'gi')) limit 1)
+      from json_to_recordset(${JSON.stringify(fresh)}::json) as x(name text, role text, club text, email text, phone text, linkedin text, country text, email_status text, verified date)`;
+  }
+  const unmatched = fresh.length ? await sql`select distinct club_name from intel_contacts where team_id is null and club_name is not null and source = ${source} and created_at > now() - interval '2 minutes' limit 40` : [];
+  return { added: fresh.length, skipped_duplicates: dupes.length, duplicates: dupes.slice(0, 30), clubs_not_linked: unmatched.map((x) => x.club_name),
+    note: 'Contacts whose club is not in Volta are kept with the club name and can be linked later.' };
 }

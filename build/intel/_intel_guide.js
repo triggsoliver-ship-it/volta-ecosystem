@@ -27,6 +27,11 @@ Subscriptions
 - "What reports are due this week?"
 - "Mark the Totton v Billericay report as sent"
 
+Values, contracts and contacts
+- "Evan's agent says he's worth €600k, save it" (saved with source, date and who added it)
+- "Evan's contract runs to June 2028, per the club, save it"
+- Share an Apollo export or contacts sheet: "Load these contacts into Volta"
+
 Logging
 - "Log that I called the Bolton head of recruitment about Evan"
 
@@ -77,7 +82,10 @@ export const RECIPES = {
   pre_match: `PRE-MATCH OPPOSITION & STRATEGY BRIEF (theme: Volta Intelligence, navy and gold; 4-5 pages)
 Steps:
 1. next_fixtures for the client club to confirm opponent, date, kick-off, venue, home/away.
-2. team_history for both clubs; if there is no fresh (under 30 days) Comparisonator team search, ask the user to run one for each club and paste/describe the results, then save_team_snapshot (after they confirm).
+2. Comparisonator team data for BOTH clubs, fresh this week:
+   - If you can use the user's Chrome (Claude in Chrome) and they are signed in to Comparisonator, open football.comparisonator.com, search the opponent, open its team page and read the season team metrics with ranks and the comparison group; then do the same for the client. One team at a time, reading only what is on screen: no bulk downloads, no scripted scraping, and only once Comparisonator has confirmed in writing that Volta may store its figures.
+   - Otherwise ask the user to run the team searches and paste or screenshot the results.
+   - Show the figures, then save_team_snapshot for each club after the user confirms. Doing this every week builds the trend automatically; team_history compares like with like.
 3. get_club for the opponent (squad, top scorers/assisters from Sportmonks) and the client.
 4. Draft, show the user, then build_report (after they confirm) with type "pre_match" and the deliverable_id if one exists.
 Pages:
