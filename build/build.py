@@ -316,7 +316,7 @@ def intel_page():
     import json as _j
     cfg = _j.load(open(vj))
     cfg["functions"] = {"api/intel-sync.js": {"maxDuration": 60}, "api/mcp.js": {"maxDuration": 60}, "api/intel-nightly.js": {"maxDuration": 60}}
-    cfg["crons"] = [{"path": "/api/intel-nightly", "schedule": "0 %d * * *" % h} for h in (1, 2, 3, 4, 5)]
+    cfg["crons"] = [{"path": "/api/intel-nightly", "schedule": "%d %d * * *" % (m, h)} for h in range(0, 6) for m in (0, 15, 30, 45)]
     cfg["rewrites"] = cfg.get("rewrites", []) + [{"source": "/mcp/:key", "destination": "/api/mcp?key=:key"}, {"source": "/r/:t", "destination": "/api/report-view?t=:t"}]
     open(vj, "w").write(_j.dumps(cfg, indent=2))
 

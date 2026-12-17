@@ -237,8 +237,8 @@ export async function POST(request) {
 }
 
 // ---- Nightly automatic update (Vercel cron) ----
-// Each run works for ~48s, then hands over to the next run with a one-time token, until everything is fresh.
-// A run can only start a new chain if none has started in the last 50 minutes, so the address cannot be used to burn the Sportmonks allowance.
+// Vercel cron starts a run every 15 minutes between 00:00 and 05:45 UTC; each run works for ~48s on whatever is out of date.
+// Runs never overlap, and a run finds nothing to do once everything is fresh, so extra calls cost nothing.
 async function cronState() {
   await sql`create table if not exists intel_sync_state (k text primary key, v text, at timestamptz not null default now())`;
 }
@@ -265,32 +265,13 @@ export async function GET(request) {
       const rows = await sql`select at, step, detail from intel_sync_log where at > now() - interval '36 hours' order by at desc limit 40`;
       return json({ log: rows });
     }
-    const token = u.searchParams.get('chain');
-    const hop = Math.min(parseInt(u.searchParams.get('hop') || '0', 10) || 0, 400);
-    if (token) {
-      const [s] = await sql`delete from intel_sync_state where k = 'chain' and v = ${token} returning v`;
-      if (!s) return json({ error: 'Invalid or used chain token' }, 403);
-    } else {
-      const [s] = await sql`select at from intel_sync_state where k = 'last_start'`;
-      if (s && Date.now() - new Date(s.at).getTime() < 50 * 60e3) return json({ skipped: 'A nightly update started less than 50 minutes ago.' });
-      const [c] = await sql`select at from intel_sync_state where k = 'chain' and at > now() - interval '3 minutes'`;
-      if (c) return json({ skipped: 'A nightly update is running.' });
-      const [f] = await sql`select at from intel_sync_log where step = 'nightly' and detail like 'finished%' and at > now() - interval '12 hours'`;
-      if (f) return json({ skipped: 'Already finished tonight.' });
-      await sql`insert into intel_sync_state (k, v, at) values ('last_start', '', now()) on conflict (k) do update set at = now()`;
-      await log('nightly', 'started');
-    }
+    // One run at a time: skip if another started in the last 58 seconds.
+    const [busy] = await sql`select at from intel_sync_state where k = 'running' and at > now() - interval '58 seconds'`;
+    if (busy) return json({ skipped: 'Another update run is in progress.' });
+    await sql`insert into intel_sync_state (k, v, at) values ('running', '', now()) on conflict (k) do update set at = now()`;
     const r = await nightly(48000);
-    if (!r.finished && hop < 400) {
-      const next = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
-      await sql`insert into intel_sync_state (k, v, at) values ('chain', ${next}, now()) on conflict (k) do update set v = excluded.v, at = now()`;
-      const url = 'https://voltasports.co.uk/api/intel-nightly?chain=' + next + '&hop=' + (hop + 1);
-      // Start the next run, then return; the next run carries on by itself.
-      await Promise.race([fetch(url, { headers: { 'user-agent': 'volta-nightly' } }).catch(() => {}), new Promise((res) => setTimeout(res, 2500))]);
-    } else {
-      await log('nightly', r.finished ? 'finished after ' + (hop + 1) + ' runs' : 'stopped at run limit');
-    }
-    return json({ ok: true, hop, ...r });
+    await log('nightly', (r.finished ? 'up to date' : 'run done, more next run') + ' (' + r.done.length + ' batches)');
+    return json({ ok: true, ...r });
   } catch (e) {
     await log('nightly', 'error: ' + e.message);
     return json({ error: e.message }, 500);
