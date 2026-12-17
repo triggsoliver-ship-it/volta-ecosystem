@@ -261,6 +261,10 @@ export async function GET(request) {
   const u = new URL(request.url);
   try {
     await ensureIntel(); await cronState();
+    if (u.searchParams.get('status') !== null) {
+      const rows = await sql`select at, step, detail from intel_sync_log where at > now() - interval '36 hours' order by at desc limit 40`;
+      return json({ log: rows });
+    }
     const token = u.searchParams.get('chain');
     const hop = Math.min(parseInt(u.searchParams.get('hop') || '0', 10) || 0, 400);
     if (token) {
