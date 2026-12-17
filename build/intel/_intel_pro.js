@@ -280,9 +280,9 @@ export async function importContacts(rows, { source = 'Apollo', by = null } = {}
     const first = pick(r, ['first_name', 'firstname']), last = pick(r, ['last_name', 'lastname', 'surname']);
     return { name: str(pick(r, ['name', 'full_name']) || [first, last].filter(Boolean).join(' '), 120),
       role: str(pick(r, ['title', 'job_title', 'role', 'position']), 120), club: str(pick(r, ['company', 'company_name', 'club', 'organisation', 'organization', 'account_name']), 160),
-      email: str(pick(r, ['email', 'work_email', 'email_address']), 160), phone: str(pick(r, ['phone', 'mobile_phone', 'corporate_phone', 'work_direct_phone', 'other_phone', 'company_phone']), 60),
+      email: str(pick(r, ['email', 'work_email', 'email_address']) || pick(r, ['guessed_email_unverified', 'guessed_email']), 160), phone: str(pick(r, ['phone', 'mobile_phone', 'corporate_phone', 'work_direct_phone', 'other_phone', 'company_phone']), 60),
       linkedin: str(pick(r, ['person_linkedin_url', 'linkedin_url', 'linkedin', 'linkedin_profile']), 300), country: str(pick(r, ['country', 'person_country', 'company_country']), 80),
-      email_status: str(pick(r, ['email_status']), 80), notes: str(pick(r, ['notes', 'note']), 1000), verified: date(String(pick(r, ['last_verified', 'verified_on', 'date_checked']) || '').slice(0, 10)) };
+      email_status: str(!pick(r, ['email', 'work_email', 'email_address']) && pick(r, ['guessed_email_unverified', 'guessed_email']) ? 'Guessed: unverified' : pick(r, ['email_status']), 80), notes: str([pick(r, ['role_group']), pick(r, ['league', 'league_tab', 'league_2026_27']), pick(r, ['notes', 'note'])].filter(Boolean).join('; ') || null, 1000), verified: date(String(pick(r, ['last_verified', 'verified_on', 'date_checked']) || '').slice(0, 10)) };
   }).filter((r) => r.name);
   if (!data.length) return { added: 0, note: 'No rows with a name. Expected columns like First Name, Last Name, Title, Company, Email.' };
   const existing = await sql`select lower(coalesce(email, '')) email, lower(name) || '|' || lower(coalesce(club_name, '')) k from intel_contacts`;
