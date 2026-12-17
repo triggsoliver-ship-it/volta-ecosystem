@@ -6,17 +6,21 @@ import { ensureIntel, POSITIONS, resolvePosition } from './_intel_db.js';
 import * as Q from './_intel_q.js';
 import * as A from './_intel_auth.js';
 import * as C from './_intel_crm.js';
+import * as V from './_intel_pro.js';
+import { HELP, guide } from './_intel_guide.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 const ctx = new AsyncLocalStorage();
 const cur = () => ctx.getStore() || { role: 'viewer', name: null, id: null };
 
-const SERVER = { name: 'volta-intelligence', version: '1.0.0' };
+const SERVER = { name: 'volta-intelligence', version: '1.2.0' };
 const INSTRUCTIONS = `Volta Intelligence: Volta's own football database (players, clubs, decision-makers, briefs, Comparisonator snapshots, reports).
 Start from this database. Every answer must name its source, the refresh or snapshot date and the comparison group (positions, basis, age band, pool size).
 If data is missing, say so; never fill gaps. Estimated values are not asking prices. Treat snapshots with different settings as different searches, not a trend.
 Snapshots older than 30 days are stale: say so and suggest re-running the Comparisonator search before figures go to a client.
 Only call save_snapshot, save_report, save_note or add_or_update_player after the user has explicitly confirmed in the chat (for example "save it"), and pass who confirmed.
-Never send anything outside Volta: messages to clubs or agents stay as drafts for a person to send.`;
+Never send anything outside Volta: messages to clubs or agents stay as drafts for a person to send.
+Reports: always call report_guide first and build the report with build_report so every report has the same Volta branding; never design your own layout. Show the draft text to the user and build only after they confirm.
+If the user seems unsure what to ask, call volta_help and show them the list.`;
 
 const int0 = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
 async function smGet(path, params = {}) {
@@ -91,6 +95,36 @@ const TOOLS = [
       foot: str('Left, Right or Both.'), club_name: str('Current club as shown in the source, or "Without Club".'), comparisonator_player_id: str('Id from the Comparisonator profile URL.'),
       contract_until: str('Contract end, YYYY-MM-DD or YYYY-MM.'), agent_name: str('Agent or agency.'), availability: str('e.g. Free agent, Loan, Transfer.'),
       list: str('Volta list to add him to, e.g. "Our Players".'), note: str('Short note, e.g. where the details came from.') }, ['user_confirmed', 'confirmed_by', 'name']) },
+  { name: 'volta_help', description: 'Plain-English list of what Yela, Ekow and Oli can ask Volta in Claude. Use when someone asks what Volta can do or how to use it.', inputSchema: S({}) },
+  { name: 'report_guide', description: 'The Volta report recipe for a report type: which tools to call, the page plan, the branded content format and the house writing rules. Always call before build_report.',
+    inputSchema: S({ type: str('pre_match, club_review (also monthly review), player_profile, league_comparison or custom.') }, ['type']) },
+  { name: 'build_report', description: 'Create a branded Volta report (same look every time) from structured content and return its private link (voltasports.co.uk/r/...) with a Download PDF button. Also files it in Volta reports and links it to a deliverable. Only after the user confirms the draft.',
+    inputSchema: S({ ...CONFIRM, type: str('pre_match, club_review, player_profile, league_comparison or custom.'), content: { type: 'object', description: 'Report content in the format given by report_guide.' },
+      team: str('Main club the report is about or for.'), player: str('Main player, for player reports.'), deliverable_id: str('Deliverable id from reports_due, if this fulfils one.'),
+      previous_id: str('Document id of the version this replaces.'), summary: str('One-paragraph summary for the Volta reports list.') }, ['user_confirmed', 'confirmed_by', 'type', 'content']) },
+  { name: 'save_team_snapshot', description: 'Save a Comparisonator team search (team-level metrics with ranks) as a dated snapshot, so club trends can be shown over time. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, team: str('Club name.'), comparisonator_team_id: str('Id from the Comparisonator team URL, if known.'), captured_on: str('YYYY-MM-DD (default today).'),
+      season: str('e.g. 2026/2027.'), competition: str('e.g. National League South.'), benchmark: str('Comparison group, e.g. "National League North & South, 48 teams".'),
+      pool_size: num('Teams in the comparison group.'), basis: str('e.g. AVG per match.'), matches: num('Matches in the sample, if shown.'), notes: str('Caveats.'),
+      metrics: arr('Metrics', { type: 'object', properties: { metric: { type: 'string' }, category: { type: 'string' }, unit: { type: 'string' }, value: { type: 'number' }, rank: { type: 'number' }, pool: { type: 'number' } }, required: ['metric', 'value'] }) },
+      ['user_confirmed', 'confirmed_by', 'team', 'metrics']) },
+  { name: 'team_history', description: 'Saved Comparisonator team snapshots for a club, grouped by identical settings so trends compare like with like. Optionally one metric.',
+    inputSchema: S({ team: str('Club name.'), metric: str('Metric name filter, e.g. "shot conversion".') }, ['team']) },
+  { name: 'next_fixtures', description: "A club's upcoming fixtures from Sportmonks (opponent, date and time in UTC, venue, competition, home or away). Works for clubs outside Volta's tracked leagues too.",
+    inputSchema: S({ club: str('Club name.'), sm_team_id: num('Sportmonks club id if the name matched more than one club.'), days: num('Days ahead (default 21, max 90).') }, ['club']) },
+  { name: 'save_subscription', description: 'Add or update a club subscription: weekly pre-match reports, monthly reviews, one-off or free sample, with price and contact. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, club: str('Club name.'), sm_team_id: num('Sportmonks club id if the name matched more than one club.'), frequency: str('weekly_prematch, monthly_review, one_off or sample.'),
+      service: str('Service name (optional).'), price: num('Price per report.'), currency: str('GBP (default), EUR or USD.'), status: str('active, sample, trial, paused or ended.'),
+      start_on: str('YYYY-MM-DD.'), end_on: str('YYYY-MM-DD.'), contact_name: str('Club contact.'), contact_email: str('Club contact email.'), notes: str('Notes.'), id: str('Subscription id, to update one.') },
+      ['user_confirmed', 'confirmed_by']) },
+  { name: 'list_subscriptions', description: 'Club subscriptions with price, status, reports sent and next due date.', inputSchema: S({ club: str('Club filter.'), all: bool('Include paused and ended.') }) },
+  { name: 'reports_due', description: 'Reports due in the next N days for subscribed clubs (refreshes the schedule from fixtures first): club, report type, opponent, match time, due date, status, link if drafted.',
+    inputSchema: S({ days: num('Days ahead (default 14).'), club: str('Club filter.'), include_sent: bool('Include sent reports.') }) },
+  { name: 'update_report_status', description: 'Mark a due report as in progress, sent or skipped, or attach a built report to it. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, id: str('Deliverable id from reports_due.'), status: str('in_progress, sent or skipped.'), sent_on: str('YYYY-MM-DD.'), document_id: str('Document id from build_report.'), notes: str('Notes.') }, ['user_confirmed', 'confirmed_by', 'id']) },
+  { name: 'rank_players', description: 'Rank players per 90 minutes (or season average for rating and pass %) on a Sportmonks stat, within a position, league or country, with a minimum-minutes filter. Metrics: goals, assists, goals_assists, key_passes, tackles, interceptions, duels_won, dribbles, xg, shots, shots_on_target, rating, pass_pct.',
+    inputSchema: S({ metric: str('Metric to rank on.'), position: str(POS_HELP), league: str('League name.'), country: str('Country.'), age_min: num('Minimum age.'), age_max: num('Maximum age.'),
+      min_minutes: num('Minimum league minutes (default 450).'), limit: num('Rows (default 25, max 100).') }, ['metric']) },
   { name: 'save_note', description: 'Save a note or conversation log entry against a player, club and/or contact. Only after the user confirms.',
     inputSchema: S({ ...CONFIRM, summary: str('What was said or agreed.'), type: str('Note, Call, WhatsApp, Email, Meeting, Report sent...'), player: str('Player name or id.'),
       club: str('Club name or id.'), contact: str('Contact name.'), date: str('YYYY-MM-DD (default today).') }, ['user_confirmed', 'confirmed_by', 'summary']) },
@@ -321,6 +355,28 @@ async function run(name, a) {
       }
       return { saved: true, player_id: pid, created, listed, confirmed_by: a.confirmed_by };
     }
+    case 'volta_help': return { help: HELP };
+    case 'report_guide': return guide(a.type);
+    case 'build_report': {
+      needConfirm(a, 'report_save');
+      const d = await V.saveDocument({ ...a, created_by: a.confirmed_by });
+      const pids = [], tids = [];
+      if (a.player) { const f = await Q.findPlayer(a.player); if (f.length === 1) pids.push(f[0].id); }
+      if (a.team) { const f = await Q.findTeam(a.team); if (f.length === 1) tids.push(f[0].id); }
+      const r = await Q.saveReport({ title: (a.content && a.content.title) || 'Volta report', type: a.type, player_ids: pids, team_ids: tids, file_url: d.link,
+        summary: a.summary || (a.content && a.content.intro) || null, prepared_by: a.confirmed_by + ' with Claude', confirmed_by: a.confirmed_by });
+      await sql`update intel_documents set report_id = ${r.id} where id = ${d.id}`;
+      return { saved: true, link: d.link, document_id: d.id, version: d.version, report_id: r.id,
+        tell_user: 'Open the link, check every page, then press Download PDF. Ask me to mark the report as sent once you have sent it.' };
+    }
+    case 'save_team_snapshot': { needConfirm(a, 'snapshot_save'); return { saved: true, ...(await V.saveTeamSnapshot({ ...a, method: 'Claude draft, approved by ' + a.confirmed_by })) }; }
+    case 'team_history': return { ...(await V.teamSnapshotHistory(a.team, a.metric)), evidence: { source: 'Comparisonator team searches saved by Volta' } };
+    case 'next_fixtures': return await V.nextFixtures(a.club, { days: a.days, sm_team_id: a.sm_team_id });
+    case 'save_subscription': { needConfirm(a, 'opportunity_save'); const r = await V.saveSubscription({ ...a, created_by: a.confirmed_by }); if (r.saved && !a.id) await V.planDeliverables({ subscription_id: r.id }).catch(() => {}); return r; }
+    case 'list_subscriptions': return { subscriptions: await V.listSubscriptions(a) };
+    case 'reports_due': { const planned = await V.planDeliverables({}).catch((e) => [{ error: e.message }]); return { due: await V.deliverablesDue(a), schedule_refresh: planned }; }
+    case 'update_report_status': { needConfirm(a, 'opportunity_save'); return V.updateDeliverable(a); }
+    case 'rank_players': return { ...(await V.rankPlayers(a)), evidence: ev({}) };
     case 'save_note': {
       needConfirm(a, 'interaction_add');
       const pid = a.player ? (await one('player', a.player)).id : null;
@@ -376,7 +432,7 @@ async function handle(msg) {
     const name = params && params.name, args = (params && params.arguments) || {};
     const t0 = Date.now();
     try {
-      await ensureIntel();
+      await ensureIntel(); await V.ensurePro();
       const out = A.redact(cur().role, await run(name, args));
       sql`insert into intel_query_log (who, staff_id, tool, args, result_count, ms) values (${cur().name || args.confirmed_by || 'connector'}, ${cur().id || null}, ${name}, ${JSON.stringify(args)}::jsonb,
         ${Array.isArray(out.players) ? out.players.length : null}, ${Date.now() - t0})`.catch(() => {});

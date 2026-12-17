@@ -36,6 +36,10 @@
     {
       "source": "/mcp/:key",
       "destination": "/api/mcp?key=:key"
+    },
+    {
+      "source": "/r/:t",
+      "destination": "/api/report-view?t=:t"
     }
   ]
 }
