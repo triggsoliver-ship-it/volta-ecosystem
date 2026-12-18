@@ -105,7 +105,8 @@ def photo(pid, w=1800):
 
 
 def band(pid, alt):
-    return f'<figure class="band"><img loading="lazy" decoding="async" src="{photo(pid, 2000)}" alt="{alt}"></figure>'
+    src = pid if pid.startswith("/") else photo(pid, 2000)
+    return f'<figure class="band"><img loading="lazy" decoding="async" src="{src}" alt="{alt}"></figure>'
 
 
 GOLD = "#C9A24B"

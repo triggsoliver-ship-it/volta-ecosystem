@@ -599,7 +599,7 @@ def management():
 <p class="lede">A selection of player journeys supported through coaching, performance management, athlete care, talent identification, club introductions or representation by Volta and its staff.</p></div>
 {player_journeys()}
 </div></section>
-{band("photo-1575830210841-25272641379b", "A football on dark turf beside the touchline")}
+{band("/img/tunnel-walkout.webp", "A player walks out of a stadium tunnel under a gold star, watched by his family, into an empty floodlit stadium")}
 <section class="sec dark" id="services"><div class="wrap">
 <div class="head"><h2>What we do.</h2></div>
 <div class="grid g3">
