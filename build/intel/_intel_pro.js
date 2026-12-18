@@ -82,6 +82,21 @@ export function ensurePro() {
         await sql`update intel_contacts set last_verified = null where email_quality not in ('Verified', 'General inbox') and source is not null`;
         await sql`insert into intel_sync_state (k, v) values ('mig_email_quality_1', 'done')`;
       }
+      const [m2] = await sql`select k from intel_sync_state where k = 'mig_email_quality_2'`;
+      if (!m2) {
+        await sql`update intel_contacts set email_status = trim(substring(notes from 'Email status: ([^;|\n]+)')) where email_status is null and notes ~* 'email status:'`;
+        await sql`update intel_contacts set email_quality = case
+            when email is null or email = '' then 'No email'
+            when email_status ilike 'general inbox%' or name ilike 'general inbox%' then 'General inbox'
+            when email_status ilike '%guess%' or email_status ilike '%unverified%' or email_status ilike '%could not verify%' then 'Guessed'
+            when email_status ilike '%old%' or email_status ilike 'possible match%' then 'Old'
+            when email_status ilike 'verified%' or email_status ilike 'confirmed%' or email_status ilike 'valid%' then 'Verified'
+            else email_quality end
+          where email_quality = 'Unchecked' or email_quality is null`;
+        await sql`update intel_contacts set last_verified = coalesce(last_verified, created_at::date) where email_quality in ('Verified', 'General inbox')`;
+        await sql`insert into intel_sync_state (k, v) values ('mig_email_quality_2', 'done')`;
+        await linkClubs();
+      }
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -313,7 +328,7 @@ export const quality = (status, email) => {
   const t = String(status || '').toLowerCase();
   if (!email) return 'No email';
   if (t.startsWith('general inbox')) return 'General inbox';
-  if (t.startsWith('guess') || t.includes('could not verify') || t.includes('unverified')) return 'Guessed';
+  if (t.includes('guess') || t.includes('could not verify') || t.includes('unverified')) return 'Guessed';
   if (t.includes('old') || t.startsWith('possible match')) return 'Old';
   if (t.startsWith('verified') || t.startsWith('confirmed') || t === 'valid') return 'Verified';
   return 'Unchecked';
@@ -350,7 +365,11 @@ export async function importContacts(rows, { source = 'Apollo', by = null, side 
     if (r.email) seenE.add(r.email.toLowerCase()); seenK.add(k); fresh.push(r);
   }
   if (fresh.length) {
-    for (const r of fresh) r.quality = quality(r.email_status, r.email);
+    for (const r of fresh) {
+      if (!r.email_status && r.notes) { const m = String(r.notes).match(/email status:\s*([^;|\n]+)/i); if (m) r.email_status = m[1].trim(); }
+      if (!r.email_status && /^general inbox/i.test(r.name)) r.email_status = 'General inbox';
+      r.quality = quality(r.email_status, r.email);
+    }
     await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, country, email_status, email_quality, notes, last_verified, source, added_by, side, team_id)
       select x.name, x.role, x.club, x.email, x.phone, x.linkedin, x.country, x.email_status, x.quality, x.notes,
         case when x.quality in ('Verified', 'General inbox') then coalesce(x.verified, current_date) else x.verified end, ${source}, ${by}, ${side},
