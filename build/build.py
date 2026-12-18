@@ -531,35 +531,37 @@ def team():
 
 
 # =================================================================== MANAGEMENT
-# Player journeys supplied by Volta for publication (8 Dec 2026). Club badges and flags to follow;
-# until then each step of the route is shown as a named chip.
+# Player journeys supplied by Volta for publication (8 Dec 2026); order and club badges per Volta (18 Dec 2026).
+# Each route step is (label, badge file in /img/badges/).
 PLAYER_JOURNEYS = [
-    ("Grassroots to professional", "Luke Rae", ["Grassroots", "KR Reykjavík"],
-     "From grassroots football to a professional contract with KR Reykjavík in Iceland."),
-    ("Grassroots to professional", "Philip Darko, Theophilus Osekere and Robert Ntiamoah", ["Ghana", "UAE"],
-     "From grassroots football in Ghana to professional contracts in the United Arab Emirates."),
-    ("Grassroots to professional", "Samuel Gidi", ["Ghana", "MŠK Žilina", "FC Cincinnati"],
-     "From grassroots football in Ghana through MŠK Žilina to FC Cincinnati. Volta supported his pathway through talent identification and club introductions."),
-    ("Grassroots to professional", "Gatlin O’Donkor", ["Grassroots", "Academy", "Oxford United"],
-     "A journey from grassroots football through an academy pathway to Oxford United."),
-    ("Grassroots to academy to professional", "Tino Goremusandu", ["Southampton", "Blackburn Rovers"],
-     "From grassroots football through a Southampton scholarship to a professional contract with Blackburn Rovers."),
-    ("Academy to professional", "Caylan Vickers", ["Reading", "Brighton &amp; Hove Albion"],
-     "Performance development support at Reading helped Caylan progress towards his next opportunity, with Volta supporting his move to Brighton &amp; Hove Albion."),
-    ("Academy to professional", "Michael Olise", ["Reading", "Crystal Palace", "Bayern Munich"],
+    ("Academy to professional", "Michael Olise", [("Reading", "reading"), ("Crystal Palace", "crystal-palace"), ("Bayern Munich", "bayern-munich")],
      "Worked with Volta staff on performance development during his time at Reading, helping build the foundations for his continued progression."),
-    ("Professional progression", "Evan Eghosa Aisowieren", ["Coventry City", "FAC Wien", "SV Ried"],
+    ("Professional progression", "Evan Eghosa Aisowieren", [("Coventry City", "coventry-city"), ("FAC Wien", "fac-wien"), ("SV Ried", "sv-ried")],
      "From Coventry City to FAC Wien, then SV Ried in Austria."),
+    ("Grassroots to professional", "Samuel Gidi", [("Ghana", "ghana"), ("MŠK Žilina", "msk-zilina"), ("FC Cincinnati", "fc-cincinnati")],
+     "From grassroots football in Ghana through MŠK Žilina to FC Cincinnati. Volta supported his pathway through talent identification and club introductions."),
+    ("Academy to professional", "Caylan Vickers", [("Reading", "reading"), ("Brighton &amp; Hove Albion", "brighton")],
+     "Performance development support at Reading helped Caylan progress towards his next opportunity, with Volta supporting his move to Brighton &amp; Hove Albion."),
+    ("Grassroots to professional", "Philip Darko, Theophilus Osekere and Robert Ntiamoah", [("Ghana", "ghana"), ("UAE", "uae")],
+     "From grassroots football in Ghana to professional contracts in the United Arab Emirates."),
+    ("Grassroots to professional", "Gatlin O’Donkor", [("Oxford United", "oxford-united")],
+     "A journey from grassroots football through an academy pathway to Oxford United."),
+    ("Grassroots to professional", "Luke Rae", [("KR Reykjavík", "kr-reykjavik")],
+     "From grassroots football to a professional contract with KR Reykjavík in Iceland."),
+    ("Grassroots to academy to professional", "Tino Goremusandu", [("Southampton", "southampton"), ("Blackburn Rovers", "blackburn-rovers")],
+     "From grassroots football through a Southampton scholarship to a professional contract with Blackburn Rovers."),
 ]
 
 
 def player_journeys():
     out = ""
     for stage, name, route, line in PLAYER_JOURNEYS:
-        r = '<i aria-hidden="true">→</i>'.join(f"<span>{x}</span>" for x in route)
+        steps = '<i class="arr" aria-hidden="true">→</i>'.join(
+            f'<span class="badge"><img src="/img/badges/{badge}.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><small>{label}</small></span>'
+            for label, badge in route)
         out += (f'<article class="pj"><div class="stage">{stage}</div><h3>{name}</h3>'
-                f'<div class="route" aria-label="Route: {" to ".join(route)}">{r}</div><p>{line}</p></article>')
-    return f'<div class="grid g4">{out}</div>'
+                f'<div class="route" role="img" aria-label="Route: {" to ".join(l for l, _ in route)}">{steps}</div><p>{line}</p></article>')
+    return f'<div class="grid g4 pjs">{out}</div>'
 
 
 def management():

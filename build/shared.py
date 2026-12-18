@@ -327,6 +327,16 @@ footer .disc{border:1px solid #2b2b2b;padding:16px 18px;margin-top:30px;color:#B
 .route{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;font-weight:600}
 .route span{border:1px solid #000;padding:4px 10px;border-radius:999px;background:#fff}
 .route i{font-style:normal;color:var(--gold);font-weight:800}
+.pjs .route{flex-wrap:nowrap;align-items:flex-start;gap:4px;margin:6px 0 4px}
+.pjs .route .badge{border:0;padding:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;width:72px;flex:0 0 72px}
+.pjs .route .badge img{width:64px;height:64px;border-radius:50%;display:block}
+.pjs .route .badge small{font-size:12px;font-weight:500;line-height:1.25;text-align:center;color:var(--ink-2)}
+.pjs .route .arr{font-size:20px;line-height:64px;flex:0 0 auto}
+.g4.pjs{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:960px){.g4.pjs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.g4.pjs{grid-template-columns:1fr}}
+.pjs h3{font-size:20px;min-height:2.5em}
+@media (max-width:700px){.pjs h3{min-height:0}}
 .pj p{margin:0;color:var(--ink-2)}
 .dev{background:#000;color:#fff;padding:clamp(28px,4vw,48px)}
 .dev h2{color:#fff;max-width:28ch}
