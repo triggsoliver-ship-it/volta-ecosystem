@@ -10,8 +10,8 @@ export const ROLES = {
   viewer: 'Viewer: read only. No contact details, fees, deal terms or communication logs',
 };
 const CONTACT_KEYS = ['email', 'phone', 'linkedin', 'agent_email', 'agent_phone', 'contact_email', 'opt_out_note'];
-const MONEY_KEYS = ['asking_amount', 'asking_currency', 'asking_source', 'asking_on', 'quoted_price', 'fee_cap', 'fee_cap_eur', 'budget_band'];
-const COMMS_KEYS = ['log', 'communication', 'entries'];
+const MONEY_KEYS = ['asking_amount', 'asking_currency', 'asking_source', 'asking_on', 'quoted_price', 'fee_cap', 'fee_cap_eur', 'budget_band', 'fee_min', 'fee_max', 'wage_min', 'wage_max', 'retainer', 'success_fee', 'fee_terms', 'price'];
+const COMMS_KEYS = ['log', 'communication', 'entries', 'outreach'];
 const ANALYST_ACTIONS = ['snapshot_save', 'report_save', 'valuation_add', 'interaction_add', 'shortlist_add', 'shortlist_update', 'shortlist_remove',
   'search_save', 'search_delete', 'import', 'logout'];
 

@@ -129,8 +129,12 @@ export async function buildOutreach(o) {
     where (${countries.length}::int = 0 or lower(l.country) = any(${countries})) and (${leagues.length}::int = 0 or l.id = any(${leagues}))
     order by t.id, (l.sub_type = 'domestic') desc`;
   const ids = clubs.map((c) => c.id);
-  const contacts = ids.length ? await sql`select c.id, c.name, c.role, c.team_id, c.email, c.phone, c.preferred_channel, c.last_verified, c.opt_out
+  const contacts = ids.length ? await sql`select c.id, c.name, c.role, c.team_id, c.email, c.phone, c.preferred_channel, c.last_verified, c.opt_out, c.email_quality,
+      exists (select 1 from intel_club_leads l where l.contact_id = c.id and (${o.side || null}::text is null or l.side = ${o.side || null})) is_lead
     from intel_contacts c where c.team_id = any(${ids}) and coalesce(c.kind, 'club') = 'club'` : [];
+  const sent = ids.length ? await sql`select team_id, max(sent_on) at, (array_agg(sent_by order by sent_on desc))[1] by from intel_outreach
+    where team_id = any(${ids}) and sent_on >= current_date - 180 and (${o.side || null}::text is null or side = ${o.side || null}) group by team_id` : [];
+  const sentBy = Object.fromEntries(sent.map((r) => [r.team_id, r]));
   const recent = ids.length ? await sql`select i.team_id, max(i.at) at, (array_agg(i.by order by i.at desc))[1] by, (array_agg(i.type order by i.at desc))[1] type
     from intel_interactions i where i.team_id = any(${ids}) and i.at >= current_date - 180
       and ((${pid}::int is not null and i.player_id = ${pid}) or i.service = ${service}) group by i.team_id` : [];
@@ -141,19 +145,24 @@ export async function buildOutreach(o) {
   const camp = Object.fromEntries(inCampaign.map((r) => [r.team_id, r]));
   const yearAgo = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
   const rows = clubs.map((club) => {
-    const list = (byTeam[club.id] || []).slice().sort((a, b) => rank(a.role, service) - rank(b.role, service));
+    const q = { Verified: 0, Guessed: 1, 'General inbox': 3 };
+    const list = (byTeam[club.id] || []).slice().sort((a, b) => (b.is_lead - a.is_lead) || ((q[a.email_quality] ?? 2) - (q[b.email_quality] ?? 2)) || (rank(a.role, service) - rank(b.role, service)));
     const usable = list.filter((c) => !c.opt_out);
     const pick = usable[0] || null;
     let status = 'proposed', reason = '';
     if (!list.length) { status = 'no contact'; reason = 'No contact recorded: assign someone to find one.'; }
     else if (!pick) { status = 'held'; reason = 'Every contact at this club has opted out.'; }
-    else if (!pick.last_verified || new Date(pick.last_verified).toISOString().slice(0, 10) < yearAgo) { status = 'held'; reason = 'Contact not verified in the last 12 months.'; }
     else if (!pick.email && !pick.phone) { status = 'held'; reason = 'No work email or phone recorded.'; }
+    else if (pick.email_quality === 'Guessed') { reason = 'Guessed email (unverified): expect some bounces.'; }
+    else if (pick.email_quality === 'Old' || pick.email_quality === 'Unchecked') { status = 'held'; reason = 'Email is old or unchecked: verify before sending.'; }
+    else if (pick.email_quality === 'General inbox') { reason = 'General club inbox only: no named contact yet.'; }
+    else if (!pick.email_quality && (!pick.last_verified || new Date(pick.last_verified).toISOString().slice(0, 10) < yearAgo)) { status = 'held'; reason = 'Contact not verified in the last 12 months.'; }
+    if (sentBy[club.id]) { status = 'duplicate'; reason = `Outreach already sent on ${String(sentBy[club.id].at).slice(0, 10)} by ${sentBy[club.id].by || 'someone'}.`; }
     if (rec[club.id]) { status = 'duplicate'; reason = `Already approached on ${String(rec[club.id].at).slice(0, 10)} by ${rec[club.id].by || 'someone'} (${rec[club.id].type || 'contact'}).`; }
     if (camp[club.id]) { status = 'duplicate'; reason = `Already in outreach "${camp[club.id].name}" (${camp[club.id].status}).`; }
     return { team_id: club.id, club: club.name, league: club.league, country: club.country, relationship: club.relationship, needs: club.needs,
       contact_id: pick && pick.id, contact: pick && pick.name, role: pick && pick.role, channel: pick && (pick.preferred_channel || (pick.email ? 'Email' : pick.phone ? 'Phone' : null)),
-      email: pick && pick.email, phone: pick && pick.phone, last_verified: pick && pick.last_verified, status, reason };
+      email: pick && pick.email, email_quality: pick && pick.email_quality, lead: !!(pick && pick.is_lead), phone: pick && pick.phone, last_verified: pick && pick.last_verified, status, reason };
   });
   const order = { proposed: 0, held: 1, 'no contact': 2, duplicate: 3 };
   rows.sort((a, b) => (order[a.status] - order[b.status]) || ((b.relationship && b.relationship !== 'none') - (a.relationship && a.relationship !== 'none')) || a.club.localeCompare(b.club));

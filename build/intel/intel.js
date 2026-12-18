@@ -5,6 +5,7 @@ import { ensureIntel, POSITIONS, resolvePosition } from './_intel_db.js';
 import * as Q from './_intel_q.js';
 import * as A from './_intel_auth.js';
 import * as C from './_intel_crm.js';
+import { ensurePro } from './_intel_pro.js';
 import { SERVICES } from './_intel_db.js';
 
 const SORTS = {
@@ -17,7 +18,7 @@ const int = (v, d = null) => { const n = parseInt(v, 10); return Number.isFinite
 export async function GET(request) {
   const q = new URL(request.url).searchParams;
   try {
-    await ensureIntel();
+    await ensureIntel(); await ensurePro();
     const view = q.get('view') || 'search';
     const me = await A.getStaff(request);
     if (!me) return json({ error: 'Sign in with your personal access code.', login: true }, 401);
@@ -223,7 +224,7 @@ export async function POST(request) {
   const d = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const statuses = ['watching', 'contacted', 'trial', 'signed', 'dropped'];
   try {
-    await ensureIntel();
+    await ensureIntel(); await ensurePro();
     if (b.action === 'login') {
       const st = await A.staffByCode(b.code);
       if (!st) return json({ error: 'That code is not recognised.' }, 401);

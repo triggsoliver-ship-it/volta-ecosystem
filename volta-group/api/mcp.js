@@ -12,7 +12,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 const ctx = new AsyncLocalStorage();
 const cur = () => ctx.getStore() || { role: 'viewer', name: null, id: null };
 
-const SERVER = { name: 'volta-intelligence', version: '1.2.0' };
+const SERVER = { name: 'volta-intelligence', version: '1.3.0' };
 const INSTRUCTIONS = `Volta Intelligence: Volta's own football database (players, clubs, decision-makers, briefs, Comparisonator snapshots, reports).
 Start from this database. Every answer must name its source, the refresh or snapshot date and the comparison group (positions, basis, age band, pool size).
 If data is missing, say so; never fill gaps. Estimated values are not asking prices. Treat snapshots with different settings as different searches, not a trend.
@@ -57,7 +57,8 @@ const TOOLS = [
   { name: 'get_club', description: 'Club profile: league and country, squad by position with ages and minutes, Volta relationship, needs and budget notes, recruitment briefs, decision-makers, communication history and recent transfers.',
     inputSchema: S({ club: str('Club name or id.') }, ['club']) },
   { name: 'find_contacts', description: 'Find decision-makers (sporting director, head of recruitment, chief scout and so on) by club, role or name, with contact details, last verified date and last communication.',
-    inputSchema: S({ club: str('Club name.'), role: str('Role or job title text.'), name: str('Person name.') }) },
+    inputSchema: S({ club: str('Club name.'), role: str('Role or job title text.'), name: str('Person name.'), side: str('Intelligence or Management, to show that side\'s contacts first.'),
+      email_quality: str('Verified, Guessed, Old, General inbox or No email.') }) },
   { name: 'communication_history', description: 'Logged calls, messages, emails and notes filtered by player, club and/or contact. Use to check whether something was already sent or discussed.',
     inputSchema: S({ player: str('Player name or id.'), club: str('Club name or id.'), contact: str('Contact name.') }) },
   { name: 'list_briefs', description: 'Club recruitment briefs (open by default) filtered by position, foot and fee ceiling, with source (confirmed, reported or inferred), deadline and named recipient.',
@@ -74,7 +75,7 @@ const TOOLS = [
     inputSchema: S({ open_only: bool('Only open opportunities (default true).'), club: str('Club name filter.'), agency: str('Agency name filter.') }) },
   { name: 'build_outreach_list', description: 'Propose an outreach list for a service across territories and leagues: one contact per club chosen by purpose, with duplicates, earlier approaches, opt-outs and unverified contacts held back. Read-only: nothing is sent.',
     inputSchema: S({ service: str('Service, e.g. Player placement, Recruitment analysis, Squad planning.'), countries: arr('Competition countries.'), leagues: arr('League names.'),
-      target: num('Number of clubs wanted.'), player: str('Player being offered, if any (used for the duplicate check).') }, ['service']) },
+      target: num('Number of clubs wanted.'), player: str('Player being offered, if any (used for the duplicate check).'), side: str('Intelligence (reports, subscriptions) or Management (recruitment mandates).') }, ['service']) },
   { name: 'save_snapshot', description: 'Save a Comparisonator search result as a new dated snapshot (never overwrites). Only after the user confirms. Include settings and every metric with unit, rank and pool size.',
     inputSchema: S({ ...CONFIRM, player: str('Player name or id.'), comparisonator_player_id: str('Id from the Comparisonator profile URL.'), captured_on: str('YYYY-MM-DD (default today).'),
       matches: num('Player matches at capture.'), minutes: num('Player minutes at capture.'), target_league: str('League used for the comparison.'), season: str('Season, e.g. 2026/2027.'),
@@ -130,10 +131,37 @@ const TOOLS = [
       low: num('Low end of a range, optional.'), high: num('High end of a range, optional.'), effective_on: str('Date the value applies (YYYY-MM-DD, default today).'), rationale: str('Who said it / why, in a sentence.') },
       ['user_confirmed', 'confirmed_by', 'player', 'amount', 'source']) },
   { name: 'import_contacts', description: 'Load club contacts (decision-makers) from an Apollo export or a hand-made spreadsheet the user has shared in the chat. Accepts Apollo column names as they are (First Name, Last Name, Title, Company, Email, Phone, Person Linkedin Url, Country). Skips duplicates by email or name+club and links each contact to its Volta club where the name matches. Only after the user confirms.',
-    inputSchema: S({ ...CONFIRM, rows: arr('Rows as objects keyed by the sheet column names.', { type: 'object' }), source: str('Where the list came from: Apollo, Hand-made, Club website...') }, ['user_confirmed', 'confirmed_by', 'rows']) },
+    inputSchema: S({ ...CONFIRM, rows: arr('Rows as objects keyed by the sheet column names.', { type: 'object' }), source: str('Where the list came from: Apollo, Hand-made, Club website...'), side: str('Intelligence (reports, subscriptions) or Management (recruitment mandates).') }, ['user_confirmed', 'confirmed_by', 'rows']) },
   { name: 'save_note', description: 'Save a note or conversation log entry against a player, club and/or contact. Only after the user confirms.',
     inputSchema: S({ ...CONFIRM, summary: str('What was said or agreed.'), type: str('Note, Call, WhatsApp, Email, Meeting, Report sent...'), player: str('Player name or id.'),
-      club: str('Club name or id.'), contact: str('Contact name.'), date: str('YYYY-MM-DD (default today).') }, ['user_confirmed', 'confirmed_by', 'summary']) },
+      club: str('Club name or id.'), contact: str('Contact name.'), date: str('YYYY-MM-DD (default today).'), side: str('Intelligence (reports, subscriptions) or Management (recruitment mandates).') }, ['user_confirmed', 'confirmed_by', 'summary']) },
+  { name: 'set_lead_contact', description: 'Make a contact the lead for a club on one side (Intelligence or Management). One lead per club per side. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, club: str('Club name.'), contact: str('Contact name, email or id.'), side: str('Intelligence (reports, subscriptions) or Management (recruitment mandates).') }, ['user_confirmed', 'confirmed_by', 'club', 'contact', 'side']) },
+  { name: 'save_mandate', description: 'Create or update a recruitment mandate (Volta Management): club, role, who can authorise it, status (Prospect, In conversation, Brief qualified, Mandate requested, Mandate signed, Filled, Closed), scope, fee terms and dates. Dates for requested, signed and closed fill in automatically when the status moves. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, id: str('Mandate id, to update one.'), club: str('Club name (new mandate).'), role: str('Role profile, e.g. "Left-footed centre back, aerial and quick".'), position: str('Position.'),
+      authoriser: str('Person who can authorise the mandate (contact name or email).'), status: str('Prospect, In conversation, Brief qualified, Mandate requested, Mandate signed, Filled or Closed.'),
+      scope: str('Scope, e.g. "Exclusive, UK and Europe, summer window".'), exclusive: bool('Exclusive mandate?'), fee_terms: str('Fee terms in words.'), retainer: num('Retainer amount, if any.'),
+      success_fee: str('Success fee, e.g. "10% of transfer fee" or "£25k".'), currency: str('GBP, EUR, USD, AED, SAR.'), requested_on: str('YYYY-MM-DD.'), signed_on: str('YYYY-MM-DD.'),
+      expires_on: str('YYYY-MM-DD.'), closed_on: str('YYYY-MM-DD.'), outcome: str('Outcome when filled or closed.'), owner: str('Volta owner.'), next_action: str('Next action.'), due_on: str('Next action due, YYYY-MM-DD.'), notes: str('Notes (added, not replaced).') },
+      ['user_confirmed', 'confirmed_by']) },
+  { name: 'list_mandates', description: 'Recruitment mandates with status, authoriser, fee terms, dates, linked brief (priorities, deal type, fee and wage ranges, deadline) and outreach count. Open ones by default.',
+    inputSchema: S({ club: str('Club filter.'), status: str('Status filter.'), all: bool('Include Filled and Closed.') }) },
+  { name: 'save_brief', description: 'Create or update a club brief (what the club needs): position, role profile, priorities, loan or permanent, fee range, wage range with currency and period (week, month, year), deadline, and link it to a mandate. Works for any club, including ones outside Volta\'s tracked leagues. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, id: str('Brief id, to update one.'), club: str('Club name.'), position: str(POS_HELP), title: str('Short title.'), role_profile: str('Role profile in words.'),
+      priorities: str('Priorities in order, e.g. "1 pace, 2 aerial, 3 left foot".'), deal_type: str('Loan, Permanent, or Loan or permanent.'), fee_min: num('Fee from.'), fee_max: num('Fee up to.'),
+      fee_currency: str('Fee currency.'), wage_min: num('Wage from.'), wage_max: num('Wage up to.'), wage_currency: str('Wage currency.'), wage_period: str('week, month or year.'),
+      deadline: str('YYYY-MM-DD.'), age_max: num('Maximum age.'), foot: str('Left, Right or Both.'), window: str('e.g. January 2027.'), mandate_id: str('Mandate id to link.'),
+      status: str('draft, open, paused, filled, expired or closed.'), source: str('confirmed, reported or inferred.'), notes: str('Notes (added, not replaced).') }, ['user_confirmed', 'confirmed_by']) },
+  { name: 'log_outreach', description: 'Record an email that a person has sent (Volta never sends): club, contact, date sent, subject line, opening angle, step (1 = first email, 2 = follow-up...). Sets the follow-up due date 4 working days later, logs it in communication history, and warns if the contact opted out or was approached before. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, club: str('Club name.'), contact: str('Contact name or email.'), email: str('Email address used, if different.'), sent_on: str('YYYY-MM-DD (default today).'),
+      subject: str('Subject line.'), angle: str('Opening angle, e.g. "Weak aerial duels vs high crossing volume".'), step: num('1 first email, 2 first follow-up, 3 second follow-up.'),
+      follow_up_due: str('Override follow-up date, YYYY-MM-DD.'), mandate_id: str('Mandate id, if linked.'), notes: str('Notes.'), side: str('Intelligence (reports, subscriptions) or Management (recruitment mandates).') }, ['user_confirmed', 'confirmed_by', 'club', 'subject']) },
+  { name: 'update_outreach', description: 'Record a reply or opt-out on sent outreach: reply status (No reply, Replied, Interested, Not interested, Bounced, Call booked) and opt-out (marks the contact as do-not-contact). Find it by id or by club and contact. Only after the user confirms.',
+    inputSchema: S({ ...CONFIRM, id: str('Outreach id.'), club: str('Club name.'), contact: str('Contact name.'), reply_status: str('No reply, Replied, Interested, Not interested, Bounced or Call booked.'),
+      replied_on: str('YYYY-MM-DD.'), opt_out: bool('True if they asked not to be contacted.'), follow_up_due: str('New follow-up date.'), notes: str('Notes.') }, ['user_confirmed', 'confirmed_by']) },
+  { name: 'outreach_log', description: 'Sent outreach with subject, angle, follow-up due and reply status. With due=true, lists follow-ups due today (or within N days), overdue first.',
+    inputSchema: S({ due: bool('Only follow-ups due.'), days: num('With due: days ahead (default 0 = today). Otherwise: days back (default 90).'), club: str('Club filter.'), status: str('Reply status filter.'), side: str('Intelligence (reports, subscriptions) or Management (recruitment mandates).') }) },
+  { name: 'link_contact_clubs', description: 'Link contacts that only have a club name to the matching Volta club (handles "Al-Ittihad" vs "Al Ittihad", FC/AFC and accents). Lists clubs still not in Volta.', inputSchema: S({}) },
 ];
 
 async function lastRefresh() {
@@ -231,18 +259,26 @@ async function run(name, a) {
         transfers, evidence: ev({ transfers: 'Sportmonks transfers; undisclosed fees are null (unknown), not zero.' }) };
     }
     case 'find_contacts': {
-      const rows = await sql`select c.id, c.name, c.role, coalesce(t.name, c.club_name) club, c.email, c.phone, c.linkedin, c.last_verified, c.notes,
-          (select max(i.at) from intel_interactions i where i.contact_id = c.id) last_contact
+      const sd = V.side(a.side);
+      const rows = await sql`select c.id, c.name, c.role, coalesce(t.name, c.club_name) club, c.email, coalesce(c.email_quality, case when c.last_verified is not null then 'Verified' else 'Unchecked' end) email_quality,
+          c.phone, c.linkedin, c.last_verified, c.notes, c.side, c.opt_out, c.source,
+          coalesce((select array_agg(l.side) from intel_club_leads l where l.contact_id = c.id), '{}') lead_for,
+          (select max(i.at) from intel_interactions i where i.contact_id = c.id) last_contact,
+          (select max(o.sent_on) from intel_outreach o where o.contact_id = c.id) last_outreach
         from intel_contacts c left join intel_teams t on t.id = c.team_id
         where (${a.club || null}::text is null or lower(coalesce(t.name, c.club_name, '')) like ${'%' + String(a.club || '').toLowerCase() + '%'})
           and (${a.role || null}::text is null or lower(coalesce(c.role, '')) like ${'%' + String(a.role || '').toLowerCase() + '%'})
-          and (${a.name || null}::text is null or lower(c.name) like ${'%' + String(a.name || '').toLowerCase() + '%'}) order by c.name limit 50`;
-      return { contacts: rows.map((c) => ({ ...c, verified: !!c.last_verified })), evidence: ev({ note: 'Contacts are Volta records. Unverified contacts should be checked before outreach.' }) };
+          and (${a.name || null}::text is null or lower(c.name) like ${'%' + String(a.name || '').toLowerCase() + '%'})
+          and (${a.email_quality || null}::text is null or lower(c.email_quality) = ${String(a.email_quality || '').toLowerCase()})
+        order by (${sd}::text is not null and ${sd} = any(coalesce((select array_agg(l.side) from intel_club_leads l where l.contact_id = c.id), '{}'))) desc,
+          (c.side = ${sd}) desc nulls last, case c.email_quality when 'Verified' then 0 when 'Guessed' then 1 when 'General inbox' then 3 else 2 end, c.name limit 60`;
+      return { contacts: rows.map((c) => ({ ...c, verified: c.email_quality === 'Verified' })),
+        evidence: ev({ note: 'Email quality: Verified (checked), Guessed (built from the club email format, unverified), Old (from old files), General inbox, No email. lead_for shows if this person is the club lead for Intelligence and/or Management.' }) };
     }
     case 'communication_history': {
       const pid = a.player ? (await one('player', a.player)).id : null, tid = a.club ? (await one('club', a.club)).id : null;
       const cid = a.contact ? await contactId(a.contact) : null;
-      const rows = await sql`select i.at, i.type, i.summary, i.by, c.name contact, t.name club, p.name player from intel_interactions i
+      const rows = await sql`select i.at, i.type, i.side, i.summary, i.by, c.name contact, t.name club, p.name player from intel_interactions i
         left join intel_contacts c on c.id = i.contact_id left join intel_teams t on t.id = i.team_id left join intel_players p on p.id = i.player_id
         where (${pid}::int is null or i.player_id = ${pid}) and (${tid}::int is null or i.team_id = ${tid}) and (${cid}::uuid is null or i.contact_id = ${cid})
         order by i.at desc limit 50`;
@@ -288,7 +324,7 @@ async function run(name, a) {
       const leagueIds = [];
       for (const n of a.leagues || []) { const ls = await sql`select id from intel_leagues where tracked and lower(name) = ${String(n).toLowerCase()}`; ls.forEach((l) => leagueIds.push(l.id)); }
       const pid = a.player ? (await one('player', a.player)).id : null;
-      const r = await C.buildOutreach({ service: a.service, countries: a.countries || [], league_ids: leagueIds, target: a.target || 30, player_id: pid });
+      const r = await C.buildOutreach({ service: a.service, countries: a.countries || [], league_ids: leagueIds, target: a.target || 30, player_id: pid, side: V.side(a.side) });
       return { ...r, note: 'Proposal only. Review recipients and the draft with the user; nothing is sent from here.', evidence: ev({}) };
     }
     case 'save_snapshot': {
@@ -392,7 +428,15 @@ async function run(name, a) {
         rationale: a.rationale, by: a.confirmed_by });
       return { saved: true, valuation_id: id, player_id: p.id, source: a.source, by: a.confirmed_by };
     }
-    case 'import_contacts': { needConfirm(a, 'contact_save'); return V.importContacts(a.rows, { source: a.source || 'Apollo', by: a.confirmed_by }); }
+    case 'import_contacts': { needConfirm(a, 'contact_save'); return V.importContacts(a.rows, { source: a.source || 'Apollo', by: a.confirmed_by, side: V.side(a.side) }); }
+    case 'set_lead_contact': { needConfirm(a, 'contact_save'); return V.setLead({ ...a, by: a.confirmed_by }); }
+    case 'save_mandate': { needConfirm(a, 'opportunity_save'); return V.saveMandate({ ...a, by: a.confirmed_by }); }
+    case 'list_mandates': return { mandates: await V.listMandates(a), statuses: V.MANDATE_STATUS };
+    case 'save_brief': { needConfirm(a, 'brief_save'); return V.saveBriefMgmt({ ...a, by: a.confirmed_by }); }
+    case 'log_outreach': { needConfirm(a, 'interaction_add'); return V.logOutreach({ ...a, by: a.confirmed_by }); }
+    case 'update_outreach': { needConfirm(a, 'interaction_add'); return V.updateOutreach({ ...a, by: a.confirmed_by }); }
+    case 'outreach_log': return { outreach: await V.outreachList(a), rule: 'Follow-ups fall due 4 working days after each email. Never re-contact anyone marked opt_out.' };
+    case 'link_contact_clubs': return V.linkClubs();
     case 'save_note': {
       needConfirm(a, 'interaction_add');
       const pid = a.player ? (await one('player', a.player)).id : null;
@@ -400,8 +444,8 @@ async function run(name, a) {
       const cid = a.contact ? await contactId(a.contact) : null;
       if (!tid && cid) { const [c] = await sql`select team_id from intel_contacts where id = ${cid}`; tid = c && c.team_id; }
       const d = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : new Date().toISOString().slice(0, 10);
-      await sql`insert into intel_interactions (at, contact_id, team_id, player_id, type, summary, by)
-        values (${d}, ${cid}, ${tid || null}, ${pid || null}, ${String(a.type || 'Note').slice(0, 40)}, ${String(a.summary).slice(0, 4000)}, ${String(a.confirmed_by).slice(0, 60) + ' (via Claude)'})`;
+      await sql`insert into intel_interactions (at, contact_id, team_id, player_id, type, summary, by, side)
+        values (${d}, ${cid}, ${tid || null}, ${pid || null}, ${String(a.type || 'Note').slice(0, 40)}, ${String(a.summary).slice(0, 4000)}, ${String(a.confirmed_by).slice(0, 60) + ' (via Claude)'}, ${V.side(a.side)})`;
       return { saved: true, linked: { player: !!pid, club: !!tid, contact: !!cid }, confirmed_by: a.confirmed_by };
     }
   }

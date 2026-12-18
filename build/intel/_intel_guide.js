@@ -32,6 +32,15 @@ Values, contracts and contacts
 - "Evan's contract runs to June 2028, per the club, save it"
 - Share an Apollo export or contacts sheet: "Load these contacts into Volta"
 
+Volta Management (recruitment mandates)
+- "Make David Wright the Management lead at AFC Totton"
+- "I've sent the Barnsley email to their head of recruitment, subject '...', angle aerial duels, log it"
+- "Which follow-ups are due today?"
+- "Barnsley replied, they're interested" / "Wigan asked not to be contacted"
+- "Add a mandate: Wigan, left-footed centre back, authorised by the sporting director, status In conversation"
+- "Save the Wigan brief: pace then aerial, loan or permanent, fee up to £300k, wages up to £4k a week, deadline 20 January"
+- "Show open mandates"
+
 Logging
 - "Log that I called the Bolton head of recruitment about Evan"
 

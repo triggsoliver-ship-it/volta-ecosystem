@@ -48,6 +48,40 @@ export function ensurePro() {
       await sql`alter table intel_contacts add column if not exists added_by text`;
       await sql`alter table intel_contacts add column if not exists country text`;
       await sql`alter table intel_contacts add column if not exists email_status text`;
+      await sql`alter table intel_contacts add column if not exists email_quality text`;
+      await sql`alter table intel_contacts add column if not exists side text`;
+      await sql`alter table intel_interactions add column if not exists side text`;
+      await sql`create table if not exists intel_club_leads (club_key text not null, side text not null, contact_id uuid not null, set_by text, set_on date not null default current_date, primary key (club_key, side))`;
+      await sql`create table if not exists intel_mandates (
+        id uuid primary key default gen_random_uuid(), team_id int, club_name text not null, role text not null, position text,
+        authoriser_contact_id uuid, authoriser_name text, status text not null default 'Prospect', scope text, exclusive boolean,
+        fee_terms text, retainer numeric, success_fee text, currency text not null default 'GBP', brief_id uuid,
+        opened_on date not null default current_date, requested_on date, signed_on date, expires_on date, closed_on date, outcome text,
+        owner text, next_action text, due_on date, notes text, created_by text, created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
+      await sql`create table if not exists intel_outreach (
+        id uuid primary key default gen_random_uuid(), side text not null default 'Management', team_id int, club_name text, contact_id uuid,
+        contact_name text, email text, sent_on date not null default current_date, subject text, angle text, step int not null default 1,
+        follow_up_due date, reply_status text not null default 'No reply', replied_on date, opt_out boolean not null default false,
+        mandate_id uuid, notes text, sent_by text, created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
+      await sql`create index if not exists intel_outreach_due on intel_outreach (follow_up_due) where reply_status = 'No reply'`;
+      await sql`alter table intel_briefs alter column team_id drop not null`;
+      for (const c of ['club_name text', 'priorities text', 'fee_min numeric', 'wage_min numeric', 'wage_max numeric', 'wage_currency text', 'wage_period text', 'mandate_id uuid']) {
+        await sql.query('alter table intel_briefs add column if not exists ' + c);
+      }
+      await sql`create table if not exists intel_sync_state (k text primary key, v text, at timestamptz not null default now())`;
+      const [m1] = await sql`select k from intel_sync_state where k = 'mig_email_quality_1'`;
+      if (!m1) {
+        await sql`update intel_contacts set email_quality = case
+            when email is null or email = '' then 'No email'
+            when email_status ilike 'general inbox%' then 'General inbox'
+            when email_status ilike 'guess%' or email_status ilike '%could not verify%' then 'Guessed'
+            when email_status ilike '%old file%' or email_status ilike 'possible match%' then 'Old'
+            when email_status ilike 'verified%' or email_status ilike 'confirmed at club%' then 'Verified'
+            when email_status is null and source is null and last_verified is not null then 'Verified'
+            else 'Unchecked' end`;
+        await sql`update intel_contacts set last_verified = null where email_quality not in ('Verified', 'General inbox') and source is not null`;
+        await sql`insert into intel_sync_state (k, v) values ('mig_email_quality_1', 'done')`;
+      }
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -275,7 +309,29 @@ export async function getDocument(token) {
 // ---- Contacts import (Apollo export or hand-made sheet) ----
 const pick = (r, keys) => { for (const k of keys) { const v = r[k]; if (v != null && String(v).trim() !== '') return String(v).trim(); } return null; };
 const norm = (r) => { const o = {}; for (const [k, v] of Object.entries(r || {})) o[String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')] = v; return o; };
-export async function importContacts(rows, { source = 'Apollo', by = null } = {}) {
+export const quality = (status, email) => {
+  const t = String(status || '').toLowerCase();
+  if (!email) return 'No email';
+  if (t.startsWith('general inbox')) return 'General inbox';
+  if (t.startsWith('guess') || t.includes('could not verify') || t.includes('unverified')) return 'Guessed';
+  if (t.includes('old') || t.startsWith('possible match')) return 'Old';
+  if (t.startsWith('verified') || t.startsWith('confirmed') || t === 'valid') return 'Verified';
+  return 'Unchecked';
+};
+const clubKey = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(fc|afc|sc|cf|club|saudi club|football club)\b/g, ' ').replace(/^al[\s-]+/, 'al ').replace(/[^a-z0-9]+/g, '');
+export async function linkClubs() {
+  const teams = await sql`select id, name from intel_teams`;
+  const map = new Map();
+  for (const t of teams) { const k = clubKey(t.name); if (k && !map.has(k)) map.set(k, t.id); }
+  const loose = await sql`select distinct club_name from intel_contacts where team_id is null and club_name is not null`;
+  let linked = 0; const still = [];
+  for (const c of loose) {
+    const id = map.get(clubKey(c.club_name)) || map.get(clubKey(c.club_name).replace(/^al/, ''));
+    if (id) { const r = await sql`update intel_contacts set team_id = ${id} where team_id is null and club_name = ${c.club_name} returning id`; linked += r.length; } else still.push(c.club_name);
+  }
+  return { linked, clubs_not_in_volta: still };
+}
+export async function importContacts(rows, { source = 'Apollo', by = null, side = null } = {}) {
   const data = (Array.isArray(rows) ? rows : []).slice(0, 2000).map(norm).map((r) => {
     const first = pick(r, ['first_name', 'firstname']), last = pick(r, ['last_name', 'lastname', 'surname']);
     return { name: str(pick(r, ['name', 'full_name']) || [first, last].filter(Boolean).join(' '), 120),
@@ -294,12 +350,161 @@ export async function importContacts(rows, { source = 'Apollo', by = null } = {}
     if (r.email) seenE.add(r.email.toLowerCase()); seenK.add(k); fresh.push(r);
   }
   if (fresh.length) {
-    await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, country, email_status, notes, last_verified, source, added_by, team_id)
-      select x.name, x.role, x.club, x.email, x.phone, x.linkedin, x.country, x.email_status, x.notes, coalesce(x.verified, current_date), ${source}, ${by},
+    for (const r of fresh) r.quality = quality(r.email_status, r.email);
+    await sql`insert into intel_contacts (name, role, club_name, email, phone, linkedin, country, email_status, email_quality, notes, last_verified, source, added_by, side, team_id)
+      select x.name, x.role, x.club, x.email, x.phone, x.linkedin, x.country, x.email_status, x.quality, x.notes,
+        case when x.quality in ('Verified', 'General inbox') then coalesce(x.verified, current_date) else x.verified end, ${source}, ${by}, ${side},
         (select t.id from intel_teams t where lower(t.name) = lower(x.club) or lower(regexp_replace(t.name, '^(fc|afc|sc|cf) | (fc|afc|sc|cf)$', '', 'gi')) = lower(regexp_replace(x.club, '^(fc|afc|sc|cf) | (fc|afc|sc|cf)$', '', 'gi')) limit 1)
-      from json_to_recordset(${JSON.stringify(fresh)}::json) as x(name text, role text, club text, email text, phone text, linkedin text, country text, email_status text, notes text, verified date)`;
+      from json_to_recordset(${JSON.stringify(fresh)}::json) as x(name text, role text, club text, email text, phone text, linkedin text, country text, email_status text, quality text, notes text, verified date)`;
   }
-  const unmatched = fresh.length ? await sql`select distinct club_name from intel_contacts where team_id is null and club_name is not null and source = ${source} and created_at > now() - interval '2 minutes' limit 40` : [];
-  return { added: fresh.length, skipped_duplicates: dupes.length, duplicates: dupes.slice(0, 30), clubs_not_linked: unmatched.map((x) => x.club_name),
+  const link = fresh.length ? await linkClubs() : { clubs_not_in_volta: [] };
+  const counts = {}; for (const r of fresh) counts[r.quality] = (counts[r.quality] || 0) + 1;
+  return { added: fresh.length, by_email_quality: counts, skipped_duplicates: dupes.length, duplicates: dupes.slice(0, 30), clubs_not_linked: link.clubs_not_in_volta.slice(0, 60),
     note: 'Contacts whose club is not in Volta are kept with the club name and can be linked later.' };
+}
+
+// ---- Management side: lead contacts, mandates, briefs, outreach ----
+export const SIDES = ['Intelligence', 'Management'];
+export const side = (v) => { const t = String(v || '').toLowerCase(); return t.startsWith('int') ? 'Intelligence' : t.startsWith('man') ? 'Management' : null; };
+async function clubRef(name) {
+  const n = str(name, 160); if (!n) throw new Error('club is required');
+  const [t] = await sql`select id, name from intel_teams where lower(name) = ${n.toLowerCase()} limit 1`;
+  if (t) return { team_id: t.id, club_name: t.name, key: 't' + t.id };
+  const teams = await sql`select id, name from intel_teams`;
+  const k = clubKey(n); let m = teams.find((x) => clubKey(x.name) === k);
+  if (!m && k.length >= 4) { const pre = teams.filter((x) => clubKey(x.name).startsWith(k)); if (pre.length === 1) m = pre[0]; }
+  return m ? { team_id: m.id, club_name: m.name, key: 't' + m.id } : { team_id: null, club_name: n, key: 'n' + k };
+}
+async function contactRef(nameOrId, club) {
+  if (!nameOrId) return null;
+  if (/^[0-9a-f-]{36}$/i.test(nameOrId)) { const [c] = await sql`select id, name, email from intel_contacts where id = ${nameOrId}`; return c || null; }
+  const rows = await sql`select c.id, c.name, c.email, coalesce(t.name, c.club_name) club from intel_contacts c left join intel_teams t on t.id = c.team_id
+    where lower(c.name) = ${String(nameOrId).toLowerCase()} or lower(c.email) = ${String(nameOrId).toLowerCase()}`;
+  const f = club ? rows.filter((r) => clubKey(r.club) === clubKey(club)) : rows;
+  return (f.length ? f : rows)[0] || null;
+}
+export async function setLead(b) {
+  const sd = side(b.side); if (!sd) throw new Error('side must be Intelligence or Management');
+  const c = await clubRef(b.club); const ct = await contactRef(b.contact, b.club);
+  if (!ct) throw new Error('Contact not found: ' + b.contact);
+  await sql`insert into intel_club_leads (club_key, side, contact_id, set_by) values (${c.key}, ${sd}, ${ct.id}, ${str(b.by, 60)})
+    on conflict (club_key, side) do update set contact_id = excluded.contact_id, set_by = excluded.set_by, set_on = current_date`;
+  await sql`update intel_contacts set side = case when side is null or side = ${sd} then ${sd} else 'Both' end where id = ${ct.id}`;
+  return { saved: true, club: c.club_name, side: sd, lead: ct.name };
+}
+export async function leadsFor(clubName) {
+  const c = await clubRef(clubName);
+  return sql`select l.side, c.id, c.name, c.role, c.email, c.email_quality from intel_club_leads l join intel_contacts c on c.id = l.contact_id where l.club_key = ${c.key}`;
+}
+export const MANDATE_STATUS = ['Prospect', 'In conversation', 'Brief qualified', 'Mandate requested', 'Mandate signed', 'Filled', 'Closed'];
+export async function saveMandate(b) {
+  const st = b.status ? MANDATE_STATUS.find((x) => x.toLowerCase() === String(b.status).toLowerCase()) : null;
+  if (b.status && !st) throw new Error('status must be one of: ' + MANDATE_STATUS.join(', '));
+  const auth = b.authoriser ? await contactRef(b.authoriser, b.club) : null;
+  const f = { role: str(b.role, 160), position: str(b.position, 40), authoriser_contact_id: auth ? auth.id : null, authoriser_name: auth ? auth.name : str(b.authoriser, 120),
+    scope: str(b.scope, 400), exclusive: typeof b.exclusive === 'boolean' ? b.exclusive : null, fee_terms: str(b.fee_terms, 600), retainer: numv(b.retainer),
+    success_fee: str(b.success_fee, 120), currency: str(b.currency, 3) ? String(b.currency).toUpperCase() : null, requested_on: date(b.requested_on), signed_on: date(b.signed_on),
+    expires_on: date(b.expires_on), closed_on: date(b.closed_on), outcome: str(b.outcome, 400), owner: str(b.owner, 60), next_action: str(b.next_action, 300), due_on: date(b.due_on), notes: str(b.notes, 4000) };
+  if (/^[0-9a-f-]{36}$/i.test(b.id || '')) {
+    const today_ = today();
+    await sql`update intel_mandates set role = coalesce(${f.role}, role), position = coalesce(${f.position}, position), authoriser_contact_id = coalesce(${f.authoriser_contact_id}::uuid, authoriser_contact_id),
+      authoriser_name = coalesce(${f.authoriser_name}, authoriser_name), status = coalesce(${st}, status), scope = coalesce(${f.scope}, scope), exclusive = coalesce(${f.exclusive}, exclusive),
+      fee_terms = coalesce(${f.fee_terms}, fee_terms), retainer = coalesce(${f.retainer}, retainer), success_fee = coalesce(${f.success_fee}, success_fee), currency = coalesce(${f.currency}, currency),
+      requested_on = coalesce(${f.requested_on}::date, requested_on, case when ${st} = 'Mandate requested' then ${today_}::date end),
+      signed_on = coalesce(${f.signed_on}::date, signed_on, case when ${st} = 'Mandate signed' then ${today_}::date end),
+      expires_on = coalesce(${f.expires_on}::date, expires_on), closed_on = coalesce(${f.closed_on}::date, closed_on, case when ${st} in ('Filled', 'Closed') then ${today_}::date end),
+      outcome = coalesce(${f.outcome}, outcome), owner = coalesce(${f.owner}, owner), next_action = coalesce(${f.next_action}, next_action), due_on = coalesce(${f.due_on}::date, due_on),
+      notes = case when ${f.notes}::text is null then notes when notes is null then ${f.notes} else notes || E'\n' || ${f.notes} end, updated_at = now() where id = ${b.id}`;
+    return { saved: true, id: b.id, updated: true };
+  }
+  const c = await clubRef(b.club);
+  if (!f.role) throw new Error('role is required (e.g. "Left-footed centre back")');
+  const [row] = await sql`insert into intel_mandates (team_id, club_name, role, position, authoriser_contact_id, authoriser_name, status, scope, exclusive, fee_terms, retainer, success_fee,
+      currency, requested_on, signed_on, expires_on, owner, next_action, due_on, notes, created_by)
+    values (${c.team_id}, ${c.club_name}, ${f.role}, ${f.position}, ${f.authoriser_contact_id}, ${f.authoriser_name}, ${st || 'Prospect'}, ${f.scope}, ${f.exclusive}, ${f.fee_terms},
+      ${f.retainer}, ${f.success_fee}, ${f.currency || 'GBP'}, ${f.requested_on}, ${f.signed_on}, ${f.expires_on}, ${f.owner}, ${f.next_action}, ${f.due_on}, ${f.notes}, ${str(b.by, 60)}) returning id`;
+  return { saved: true, id: row.id, club: c.club_name, linked_to_volta_club: !!c.team_id };
+}
+export async function listMandates(o = {}) {
+  return sql`select m.*, b.id brief_id_, b.priorities, b.deal_types, b.fee_min, b.fee_cap fee_max, b.fee_currency, b.wage_min, b.wage_max, b.wage_currency, b.wage_period, b.deadline,
+      (select count(*)::int from intel_outreach o where (o.mandate_id = m.id or lower(o.club_name) = lower(m.club_name)) and o.side = 'Management') outreach_count
+    from intel_mandates m left join intel_briefs b on b.id = m.brief_id or b.mandate_id = m.id
+    where (${o.club || null}::text is null or lower(m.club_name) like ${'%' + String(o.club || '').toLowerCase() + '%'})
+      and (${o.status || null}::text is null or lower(m.status) = ${String(o.status || '').toLowerCase()})
+      and (${o.all ? true : false} or m.status not in ('Filled', 'Closed'))
+    order by array_position(${MANDATE_STATUS}::text[], m.status) desc, m.updated_at desc limit 100`;
+}
+export async function saveBriefMgmt(b) {
+  const pos = b.position ? resolvePosition(b.position) : null;
+  const c = b.club ? await clubRef(b.club) : null;
+  const deal = b.deal_type ? (/loan/i.test(b.deal_type) && /perm/i.test(b.deal_type) ? 'Loan or permanent' : /loan/i.test(b.deal_type) ? 'Loan' : /perm/i.test(b.deal_type) ? 'Permanent' : str(b.deal_type, 60)) : null;
+  const period = b.wage_period ? (/week/i.test(b.wage_period) ? 'week' : /month/i.test(b.wage_period) ? 'month' : /year|annum|annual/i.test(b.wage_period) ? 'year' : null) : null;
+  const v = { title: str(b.title, 160), roles: str(b.role_profile, 300), priorities: str(b.priorities, 1000), deal: deal, fee_min: numv(b.fee_min), fee_max: numv(b.fee_max),
+    fee_cur: str(b.fee_currency, 3) ? String(b.fee_currency).toUpperCase() : null, wage_min: numv(b.wage_min), wage_max: numv(b.wage_max),
+    wage_cur: str(b.wage_currency, 3) ? String(b.wage_currency).toUpperCase() : null, period, deadline: date(b.deadline), age_max: int(b.age_max), foot: str(b.foot, 10),
+    window: str(b.window, 60), comments: str(b.notes, 4000), mandate: /^[0-9a-f-]{36}$/i.test(b.mandate_id || '') ? b.mandate_id : null,
+    status: ['draft', 'open', 'paused', 'filled', 'expired', 'closed'].includes(b.status) ? b.status : null, source: ['confirmed', 'reported', 'inferred'].includes(b.source) ? b.source : null };
+  if (/^[0-9a-f-]{36}$/i.test(b.id || '')) {
+    await sql`update intel_briefs set title = coalesce(${v.title}, title), position = coalesce(${pos ? pos.name : null}, position), roles = coalesce(${v.roles}, roles),
+      priorities = coalesce(${v.priorities}, priorities), deal_types = coalesce(${v.deal}, deal_types), fee_min = coalesce(${v.fee_min}, fee_min), fee_cap = coalesce(${v.fee_max}, fee_cap),
+      fee_currency = coalesce(${v.fee_cur}, fee_currency), wage_min = coalesce(${v.wage_min}, wage_min), wage_max = coalesce(${v.wage_max}, wage_max),
+      wage_currency = coalesce(${v.wage_cur}, wage_currency), wage_period = coalesce(${v.period}, wage_period), deadline = coalesce(${v.deadline}::date, deadline),
+      age_max = coalesce(${v.age_max}, age_max), foot = coalesce(${v.foot}, foot), window_name = coalesce(${v.window}, window_name), mandate_id = coalesce(${v.mandate}::uuid, mandate_id),
+      status = coalesce(${v.status}, status), source = coalesce(${v.source}, source),
+      comments = case when ${v.comments}::text is null then comments when comments is null then ${v.comments} else comments || E'\n' || ${v.comments} end, updated_at = now() where id = ${b.id}`;
+    if (v.mandate) await sql`update intel_mandates set brief_id = ${b.id}, updated_at = now() where id = ${v.mandate}`;
+    return { saved: true, id: b.id, updated: true };
+  }
+  if (!c || !pos) throw new Error('club and a recognised position are required for a new brief');
+  const [row] = await sql`insert into intel_briefs (team_id, club_name, title, position, roles, priorities, foot, fee_min, fee_cap, fee_currency, fee_essential, wage_min, wage_max, wage_currency, wage_period,
+      age_max, deal_types, window_name, deadline, source, status, comments, owner, mandate_id)
+    values (${c.team_id}, ${c.club_name}, ${v.title}, ${pos.name}, ${v.roles}, ${v.priorities}, ${v.foot}, ${v.fee_min}, ${v.fee_max}, ${v.fee_cur || 'EUR'}, ${v.fee_max != null},
+      ${v.wage_min}, ${v.wage_max}, ${v.wage_cur}, ${v.period}, ${v.age_max}, ${v.deal}, ${v.window}, ${v.deadline}, ${v.source || 'confirmed'}, ${v.status || 'open'}, ${v.comments}, ${str(b.by, 60)}, ${v.mandate}) returning id`;
+  if (v.mandate) await sql`update intel_mandates set brief_id = ${row.id}, status = case when status in ('Prospect', 'In conversation') then 'Brief qualified' else status end, updated_at = now() where id = ${v.mandate}`;
+  return { saved: true, id: row.id, club: c.club_name };
+}
+export const addWorkingDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); let k = 0; while (k < n) { x.setUTCDate(x.getUTCDate() + 1); const w = x.getUTCDay(); if (w !== 0 && w !== 6) k++; } return x.toISOString().slice(0, 10); };
+export async function logOutreach(b) {
+  const sd = side(b.side) || 'Management';
+  const c = await clubRef(b.club);
+  const ct = await contactRef(b.contact, b.club);
+  if (ct) { const [o] = await sql`select opt_out from intel_contacts where id = ${ct.id}`; if (o && o.opt_out) return { saved: false, note: ct.name + ' has opted out. Do not contact.' }; }
+  const sent = date(b.sent_on) || today();
+  const step = int(b.step, 1);
+  const [prev] = await sql`select max(sent_on) last, count(*)::int n from intel_outreach where side = ${sd} and (contact_id = ${ct ? ct.id : null}::uuid or (lower(club_name) = ${c.club_name.toLowerCase()}))`;
+  const due = b.follow_up_due === null ? null : (date(b.follow_up_due) || (step < 3 ? addWorkingDays(sent, 4) : null));
+  const [row] = await sql`insert into intel_outreach (side, team_id, club_name, contact_id, contact_name, email, sent_on, subject, angle, step, follow_up_due, mandate_id, notes, sent_by)
+    values (${sd}, ${c.team_id}, ${c.club_name}, ${ct ? ct.id : null}, ${ct ? ct.name : str(b.contact, 120)}, ${str(b.email, 160) || (ct && ct.email) || null}, ${sent}, ${str(b.subject, 300)},
+      ${str(b.angle, 400)}, ${step}, ${due}, ${/^[0-9a-f-]{36}$/i.test(b.mandate_id || '') ? b.mandate_id : null}, ${str(b.notes, 2000)}, ${str(b.by, 60)}) returning id`;
+  if (step > 1) await sql`update intel_outreach set follow_up_due = null, updated_at = now() where side = ${sd} and id <> ${row.id} and reply_status = 'No reply' and follow_up_due is not null
+    and (contact_id = ${ct ? ct.id : null}::uuid or lower(club_name) = ${c.club_name.toLowerCase()})`;
+  await sql`insert into intel_interactions (at, contact_id, team_id, type, summary, by, side) values (${sent}, ${ct ? ct.id : null}, ${c.team_id}, 'Email',
+    ${(step > 1 ? 'Follow-up ' + (step - 1) + ': ' : 'Outreach: ') + (str(b.subject, 300) || '') + (b.angle ? ' | Angle: ' + str(b.angle, 300) : '')}, ${str(b.by, 60)}, ${sd})`;
+  return { saved: true, id: row.id, club: c.club_name, contact: ct ? ct.name : b.contact, follow_up_due: due, previously_contacted: prev && prev.n ? { times: prev.n, last: prev.last } : null };
+}
+export async function updateOutreach(b) {
+  const st = ['No reply', 'Replied', 'Interested', 'Not interested', 'Bounced', 'Call booked'].find((x) => x.toLowerCase() === String(b.reply_status || '').toLowerCase()) || null;
+  let id = /^[0-9a-f-]{36}$/i.test(b.id || '') ? b.id : null;
+  if (!id && b.club) {
+    const [r] = await sql`select id from intel_outreach where lower(club_name) like ${'%' + String(b.club).toLowerCase() + '%'} and (${b.contact || null}::text is null or lower(contact_name) like ${'%' + String(b.contact || '').toLowerCase() + '%'}) order by sent_on desc, created_at desc limit 1`;
+    id = r && r.id;
+  }
+  if (!id) throw new Error('Outreach not found; give the id or the club (and contact).');
+  const [o] = await sql`update intel_outreach set reply_status = coalesce(${st}, reply_status), replied_on = case when ${st}::text is not null and ${st} <> 'No reply' then coalesce(${date(b.replied_on)}::date, current_date) else replied_on end,
+      follow_up_due = case when ${st}::text is not null and ${st} <> 'No reply' then null else coalesce(${date(b.follow_up_due)}::date, follow_up_due) end,
+      opt_out = opt_out or ${b.opt_out === true}, notes = case when ${str(b.notes, 2000)}::text is null then notes when notes is null then ${str(b.notes, 2000)} else notes || E'\n' || ${str(b.notes, 2000)} end, updated_at = now()
+    where id = ${id} returning contact_id, club_name, side`;
+  if (b.opt_out === true && o.contact_id) await sql`update intel_contacts set opt_out = true, opt_out_note = coalesce(${str(b.notes, 300)}, 'Asked not to be contacted (' || current_date || ')') where id = ${o.contact_id}`;
+  if (st && st !== 'No reply') await sql`insert into intel_interactions (contact_id, type, summary, by, side) values (${o.contact_id}, 'Reply', ${'Reply status: ' + st + (b.notes ? ' | ' + str(b.notes, 300) : '')}, ${str(b.by, 60)}, ${o.side})`;
+  return { saved: true, id, club: o.club_name, reply_status: st, opt_out: b.opt_out === true };
+}
+export async function outreachList(o = {}) {
+  const sd = side(o.side);
+  if (o.due) return sql`select id, club_name club, contact_name contact, email, sent_on, subject, angle, step, follow_up_due, (follow_up_due < current_date) overdue
+    from intel_outreach where reply_status = 'No reply' and follow_up_due is not null and follow_up_due <= ${addDays(today(), int(o.days, 0))}
+      and (${sd}::text is null or side = ${sd}) order by follow_up_due, sent_on`;
+  return sql`select id, side, club_name club, contact_name contact, email, sent_on, subject, angle, step, follow_up_due, reply_status, replied_on, opt_out, sent_by
+    from intel_outreach where (${sd}::text is null or side = ${sd}) and (${o.club || null}::text is null or lower(club_name) like ${'%' + String(o.club || '').toLowerCase() + '%'})
+      and (${o.status || null}::text is null or lower(reply_status) = ${String(o.status || '').toLowerCase()}) and sent_on >= ${addDays(today(), -int(o.days, 90))}
+    order by sent_on desc, created_at desc limit 200`;
 }
