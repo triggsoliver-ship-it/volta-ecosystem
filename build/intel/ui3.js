@@ -7,7 +7,7 @@ $('#ix-lform').onsubmit=function(e){e.preventDefault();var b=e.target.querySelec
 function loadMe(){return fetch('/api/intel?view=me',{credentials:'same-origin'}).then(function(r){if(r.status===401){showLogin();throw new Error('login');}return r.json();}).then(function(j){ME=j;
  var bar=$('#ix-me');bar.innerHTML=(j.setup?'<b>Set-up mode:</b> anyone with the partner password has full access until you add staff in Data and updates.':'Signed in as <b>'+esc(j.name)+'</b> ('+esc(j.role)+') · <a href="#" id="ix-out">Sign out</a>');
  var o=$('#ix-out');if(o)o.onclick=function(e){e.preventDefault();api('/api/intel',{action:'logout'}).then(function(){location.reload();});};
- document.body.dataset.role=j.role;if(j.role==='admin')$('#ix-staffbox').hidden=false;if(j.role==='analyst'||j.role==='viewer')$('#ix-sync').hidden=true;
+ document.body.dataset.role=j.role;if(j.role==='admin'){$('#ix-staffbox').hidden=false;$('#ix-stafftab').hidden=false;}if(j.role==='analyst'||j.role==='viewer')$('#ix-sync').hidden=true;
  if(j.name&&!me){me=j.name;}return j;});}
 
 // Staff admin

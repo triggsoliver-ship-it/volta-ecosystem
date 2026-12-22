@@ -53,6 +53,7 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <button role="tab" data-tab="shortlist" aria-selected="false">Shortlists</button>
 <button role="tab" data-tab="imports" aria-selected="false">Imported data</button>
 <button role="tab" data-tab="data" aria-selected="false">Data and updates</button>
+<button role="tab" data-tab="staff" aria-selected="false" id="ix-stafftab" hidden>Staff access</button>
 </div>
 
 <div data-panel="players">
@@ -164,7 +165,9 @@ table.ix tbody tr{cursor:pointer}table.ix tbody tr:hover{background:#faf8f2}
 <div class="notice" id="ix-token" hidden><b>Sportmonks is not connected yet.</b><p>Add the API token on Vercel (project volta-group, Settings, Environment Variables, name SPORTMONKS_API_TOKEN), then redeploy. "Update data" will then work.</p></div>
 <div class="ix-row"><button class="btn" id="ix-sync" type="button">Update data</button><span class="ix-status" id="ix-syncmsg"></span></div>
 <p class="mute" style="font-size:14px">Leagues, clubs and transfers refresh weekly, squads and player stats daily. A full first load takes a while because Sportmonks allows a set number of requests an hour. If it stops at the limit, press the button again later and it carries on from where it stopped.</p>
-<div id="ix-staffbox" hidden><h3 style="margin-top:24px">Staff access</h3><p class="mute" style="font-size:14px">Each person gets their own access code. The code signs them in, sets what they can see, records their name against what they save, and works as their Claude connector address. Add yourself first as Admin: once anyone is added, everyone needs a code.</p>
+</div>
+<div data-panel="staff" hidden>
+<div id="ix-staffbox" hidden><h3>Staff access</h3><p class="mute" style="font-size:14px">Each person gets their own access code. The code signs them in, sets what they can see, records their name against what they save, and works as their Claude connector address. Add yourself first as Admin: once anyone is added, everyone needs a code.</p>
 <div id="ix-staff" class="ix-scroll"></div>
 <form class="ix-row" id="ix-sform" style="margin-top:10px" autocomplete="off"><label>Name<input name="name" required maxlength="80" autocomplete="off"></label><label>Email<input name="email" type="email" maxlength="160" autocomplete="off"></label>
 <label>Access<select name="role"><option value="staff">Staff</option><option value="admin">Admin</option><option value="analyst">Analyst</option><option value="viewer">Viewer</option></select></label><button class="btn" type="submit">Add and create code</button></form>
