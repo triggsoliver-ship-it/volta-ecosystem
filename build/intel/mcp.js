@@ -301,7 +301,7 @@ async function run(name, a) {
       const cov = await sql`select league, season, provider, data_type, available, checked_on, notes from intel_coverage
         where (${a.data_type || null}::text is null or lower(data_type) like ${'%' + String(a.data_type || '').toLowerCase() + '%'})
           and (${a.league || null}::text is null or lower(league) like ${'%' + String(a.league || '').toLowerCase() + '%'}) order by league`;
-      const leagues = await sql`select name, country, coalesce(data_season_name, season_name) season from intel_leagues where tracked order by country, name`;
+      const leagues = await sql`select id sportmonks_league_id, name, country, coalesce(data_season_name, season_name) season from intel_leagues where tracked order by country, name`;
       return { coverage_records: cov, sportmonks_leagues_loaded: leagues, note: cov.length ? null : 'No coverage checks recorded yet for this filter.', evidence: ev({}) };
     }
     case 'metric_dictionary': return { metrics: await sql`select name, unit, provider, per90, definition, aliases from intel_metrics order by provider, name`,
