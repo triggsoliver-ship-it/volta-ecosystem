@@ -82,6 +82,12 @@ export function ensurePro() {
         await sql`update intel_contacts set last_verified = null where email_quality not in ('Verified', 'General inbox') and source is not null`;
         await sql`insert into intel_sync_state (k, v) values ('mig_email_quality_1', 'done')`;
       }
+      // 29 Dec 2026: Sportmonks Pro plan does not include the Africa Cup of Nations (needs a separate package), so stop tracking it.
+      const [m3] = await sql`select k from intel_sync_state where k = 'mig_untrack_afcon'`;
+      if (!m3) {
+        await sql`update intel_leagues set tracked = false where id = 1117`;
+        await sql`insert into intel_sync_state (k, v) values ('mig_untrack_afcon', 'done')`;
+      }
       const [m2] = await sql`select k from intel_sync_state where k = 'mig_email_quality_2'`;
       if (!m2) {
         await sql`update intel_contacts set email_status = trim(substring(notes from 'Email status: ([^;|\n]+)')) where email_status is null and notes ~* 'email status:'`;
